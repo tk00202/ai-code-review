@@ -14,10 +14,13 @@
 
 package com.googlesource.gerrit.plugins.aicodereview;
 
+import com.google.gerrit.extensions.restapi.RestApiModule;
+import com.google.gerrit.server.change.ChangeResource;
 import com.google.gerrit.server.events.EventListener;
 import com.google.inject.AbstractModule;
 import com.google.inject.multibindings.Multibinder;
 import com.googlesource.gerrit.plugins.aicodereview.listener.GerritListener;
+import com.googlesource.gerrit.plugins.aicodereview.restapi.ChatAction;
 
 public class Module extends AbstractModule {
   @Override
@@ -25,5 +28,14 @@ public class Module extends AbstractModule {
     Multibinder<EventListener> eventListenerBinder =
         Multibinder.newSetBinder(binder(), EventListener.class);
     eventListenerBinder.addBinding().to(GerritListener.class);
+
+    // Backend for the Review Agent chat panel (see static/ai-code-review.js).
+    install(
+        new RestApiModule() {
+          @Override
+          protected void configure() {
+            post(ChangeResource.CHANGE_KIND, "chat").to(ChatAction.class);
+          }
+        });
   }
 }

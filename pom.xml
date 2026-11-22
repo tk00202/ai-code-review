@@ -10,7 +10,7 @@
     <version>3.13.0</version>
     <properties>
         <Gerrit-ApiType>plugin</Gerrit-ApiType>
-        <Gerrit-ApiVersion>3.13.5</Gerrit-ApiVersion>
+        <Gerrit-ApiVersion>3.14.6</Gerrit-ApiVersion>
         <maven.test.skip>false</maven.test.skip>
     </properties>
     <build>
@@ -24,6 +24,7 @@
                         <manifestEntries>
                             <Gerrit-PluginName>ai-code-review</Gerrit-PluginName>
                             <Gerrit-Module>com.googlesource.gerrit.plugins.aicodereview.Module</Gerrit-Module>
+                            <Gerrit-HttpModule>com.googlesource.gerrit.plugins.aicodereview.HttpModule</Gerrit-HttpModule>
 
                             <Implementation-Vendor>OpenSource Gerrit Plugin</Implementation-Vendor>
                             <Implementation-URL>https://gerrit.googlesource.com/plugins/ai-code-review</Implementation-URL>
@@ -100,6 +101,7 @@
                                     <manifestEntries>
                                         <Gerrit-PluginName>ai-code-review</Gerrit-PluginName>
                                         <Gerrit-Module>com.googlesource.gerrit.plugins.aicodereview.Module</Gerrit-Module>
+                                        <Gerrit-HttpModule>com.googlesource.gerrit.plugins.aicodereview.HttpModule</Gerrit-HttpModule>
                                         <Implementation-Vendor>OpenSource Gerrit Plugin</Implementation-Vendor>
                                         <Implementation-URL>https://gerrit.googlesource.com/plugins/ai-code-review</Implementation-URL>
                                         <Implementation-Title>AI Code Review Gerrit Plugin</Implementation-Title>
