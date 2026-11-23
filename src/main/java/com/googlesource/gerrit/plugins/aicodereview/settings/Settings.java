@@ -33,11 +33,6 @@ public class Settings {
   public static final String OPEN_AI_CHAT_ROLE_USER = "user";
   public static final String OPEN_AI_CHAT_ROLE_ASSISTANT = "assistant";
 
-  public enum Modes {
-    stateless,
-    stateful
-  }
-
   public enum AIType {
     CHATGPT,
     OLLAMA,

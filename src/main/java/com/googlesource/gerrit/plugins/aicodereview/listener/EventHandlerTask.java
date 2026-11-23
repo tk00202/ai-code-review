@@ -17,18 +17,15 @@ package com.googlesource.gerrit.plugins.aicodereview.listener;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Splitter;
 import com.google.gerrit.server.data.ChangeAttribute;
-import com.google.gerrit.server.events.ChangeMergedEvent;
 import com.google.gerrit.server.events.CommentAddedEvent;
 import com.google.gerrit.server.events.PatchSetCreatedEvent;
 import com.google.inject.Inject;
 import com.googlesource.gerrit.plugins.aicodereview.PatchSetReviewer;
 import com.googlesource.gerrit.plugins.aicodereview.config.Configuration;
-import com.googlesource.gerrit.plugins.aicodereview.data.PluginDataHandlerProvider;
 import com.googlesource.gerrit.plugins.aicodereview.interfaces.listener.IEventHandlerType;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.client.api.gerrit.GerritChange;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.client.api.gerrit.GerritClient;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.data.ChangeSetData;
-import com.googlesource.gerrit.plugins.aicodereview.mode.stateful.client.api.git.GitRepoFiles;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -45,29 +42,24 @@ public class EventHandlerTask implements Runnable {
 
   public enum SupportedEvents {
     PATCH_SET_CREATED,
-    COMMENT_ADDED,
-    CHANGE_MERGED
+    COMMENT_ADDED
   }
 
   public static final Map<SupportedEvents, Class<?>> EVENT_CLASS_MAP =
       Map.of(
           SupportedEvents.PATCH_SET_CREATED, PatchSetCreatedEvent.class,
-          SupportedEvents.COMMENT_ADDED, CommentAddedEvent.class,
-          SupportedEvents.CHANGE_MERGED, ChangeMergedEvent.class);
+          SupportedEvents.COMMENT_ADDED, CommentAddedEvent.class);
 
   private static final Map<String, SupportedEvents> EVENT_TYPE_MAP =
       Map.of(
           "patchset-created", SupportedEvents.PATCH_SET_CREATED,
-          "comment-added", SupportedEvents.COMMENT_ADDED,
-          "change-merged", SupportedEvents.CHANGE_MERGED);
+          "comment-added", SupportedEvents.COMMENT_ADDED);
 
   private final Configuration config;
   private final GerritClient gerritClient;
   private final ChangeSetData changeSetData;
   private final GerritChange change;
   private final PatchSetReviewer reviewer;
-  private final GitRepoFiles gitRepoFiles;
-  private final PluginDataHandlerProvider pluginDataHandlerProvider;
 
   private SupportedEvents processing_event_type;
   private IEventHandlerType eventHandlerType;
@@ -78,16 +70,12 @@ public class EventHandlerTask implements Runnable {
       ChangeSetData changeSetData,
       GerritChange change,
       PatchSetReviewer reviewer,
-      GerritClient gerritClient,
-      GitRepoFiles gitRepoFiles,
-      PluginDataHandlerProvider pluginDataHandlerProvider) {
+      GerritClient gerritClient) {
     this.changeSetData = changeSetData;
     this.change = change;
     this.reviewer = reviewer;
     this.gerritClient = gerritClient;
     this.config = config;
-    this.gitRepoFiles = gitRepoFiles;
-    this.pluginDataHandlerProvider = pluginDataHandlerProvider;
   }
 
   @Override
@@ -150,9 +138,6 @@ public class EventHandlerTask implements Runnable {
           new EventHandlerTypePatchSetReview(config, changeSetData, change, reviewer, gerritClient);
       case COMMENT_ADDED ->
           new EventHandlerTypeCommentAdded(changeSetData, change, reviewer, gerritClient);
-      case CHANGE_MERGED ->
-          new EventHandlerTypeChangeMerged(
-              config, changeSetData, change, gitRepoFiles, pluginDataHandlerProvider);
     };
   }
 

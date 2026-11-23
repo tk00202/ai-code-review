@@ -167,37 +167,17 @@ To add the following content, please edit the `project.config` file in `refs/met
 Please ensure **strict control over the access permissions of `refs/meta/config`** since sensitive information such as
 `aiToken` is configured in the `project.config` file within `refs/meta/config`.
 
-## Stateful and Stateless modes
+## Interaction mode
 
-Starting from version 3, the plugin introduces a new Stateful interaction mode with ChatGPT is available alongside the
-traditional Stateless mode.
+Each request to the AI backend includes all the contextual information and instructions necessary, utilizing the
+**Chat Completion** API calls (the former *Stateless* mode).
 
-### Stateless Mode
-
-In Stateless mode, each request to ChatGPT must include all contextual information and instructions necessary for
-ChatGPT to provide insights, utilizing the **Chat Completion** API calls made available by OpenAI.
-
-### Stateful Mode:
-
-Conversely, Stateful mode uses the **Assistant** resource, recently made available in beta by OpenAI, to maintain a
-richer interaction context. This mode is designed to:
-
-- Leverage ChatGPT Threads to preserve the memory of conversations related to each Change Set.
-- Link these Threads with ChatGPT Assistants that are specialized according to the response needed.
-- Associate the Assistants with the complete Codebase of the Git project related to the Change, which is updated
-each time commits are merged in Gerrit.
-
-The advantages of the Stateful mode over the Stateless are twofold:
-1. To minimize the payload sent to ChatGPT, as it eliminates the need to send contextual information and instructions
-with every single request.
-2. To enhance the quality of responses from ChatGPT by expanding the context to encompass the entire project and
-allowing for the preprocessing of this context along with instructions. This enables ChatGPT to focus more effectively
-on the specific requests made.
+> **Note:** The *Stateful* mode, based on the OpenAI Assistants API, has been removed from version 3.14.0 because that
+> API is deprecated. Configurations that still contain `aiMode = stateful` keep working: a warning is logged and the
+> plugin runs as before in Stateless mode. The `forceCreateAssistant` option is ignored.
 
 ### Optional Parameters
 
-- `aiMode`: Select whether requests are processed in Stateless or Stateful mode. For backward compatibility, the
-default value is `stateless`. To enable Stateful mode, set this parameter to `stateful`.
 - `aiModel`: The default model is `gpt-4o`. You can also configure it to `gpt-3.5-turbo` or `gpt-4-turbo`.
 - `aiDomain`: The default if not specified is the ChatGPT domain `https://api.openai.com`.
 This correlates with the `aiType` field which defaults to CHATGPT if not specified.
@@ -269,8 +249,6 @@ non bearer token authorization e.g. api-key used for AZUREOpenAI.
 - `enableMessageDebugging`: This setting controls the activation of debugging functionalities through messages (default
 value is false). When set to true, it enables commands and options like `--debug` for users as well as the Dynamic
 Configuration commands.
-- `forceCreateAssistant`: In Stateful mode, forces the creation of a new assistant with each request instead of only
-when configuration settings change or Changes are merged.
 - `aiUsePositiveSeed`: Only generate positive seeds, this is needed for some models, f.i Mistral. Defaults to false.
 
   **NOTE**: This option may increase OpenAI API usage and should be used for **testing or debugging purposes only**.

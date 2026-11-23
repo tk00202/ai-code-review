@@ -22,7 +22,6 @@ import com.google.gerrit.server.config.PluginConfig;
 import com.google.gerrit.server.util.ManualRequestContext;
 import com.google.gerrit.server.util.OneOffRequestContext;
 import com.googlesource.gerrit.plugins.aicodereview.settings.Settings.AIType;
-import com.googlesource.gerrit.plugins.aicodereview.settings.Settings.Modes;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -49,7 +48,7 @@ public class Configuration {
   public static final double DEFAULT_AI_CHAT_REVIEW_TEMPERATURE = 0.2;
   public static final double DEFAULT_AI_CHAT_COMMENT_TEMPERATURE = 1.0;
 
-  private static final String DEFAULT_AI_MODE = "stateless";
+  private static final String STATEFUL_MODE = "stateful";
   private static final boolean DEFAULT_REVIEW_PATCH_SET = true;
   private static final boolean DEFAULT_REVIEW_COMMIT_MESSAGES = true;
   private static final boolean DEFAULT_FULL_FILE_REVIEW = true;
@@ -84,7 +83,6 @@ public class Configuration {
   private static final boolean DEFAULT_PATCH_SET_COMMENTS_AS_RESOLVED = false;
   private static final boolean DEFAULT_IGNORE_OUTDATED_INLINE_COMMENTS = false;
   private static final boolean DEFAULT_IGNORE_RESOLVED_AI_CHAT_COMMENTS = true;
-  private static final boolean DEFAULT_FORCE_CREATE_ASSISTANT = false;
   private static final boolean DEFAULT_ENABLE_MESSAGE_DEBUGGING = false;
 
   public static final String AUTH_HEADER_API_KEY = "api-key";
@@ -197,9 +195,18 @@ public class Configuration {
     return getBoolean(KEY_REVIEW_PATCH_SET, DEFAULT_REVIEW_PATCH_SET);
   }
 
-  public Modes getAIMode() {
-    String mode = getString(KEY_AI_MODE, DEFAULT_AI_MODE);
-    return getValueAsEnum(Modes.class, mode);
+  /** Logs a warning for settings that were removed together with the Stateful mode. */
+  public void warnAboutRemovedSettings() {
+    if (STATEFUL_MODE.equalsIgnoreCase(getString(KEY_AI_MODE, ""))) {
+      log.warn(
+          "'{}={}' is no longer supported (the OpenAI Assistants API is deprecated): "
+              + "falling back to the stateless mode.",
+          KEY_AI_MODE,
+          STATEFUL_MODE);
+    }
+    if (getString(KEY_FORCE_CREATE_ASSISTANT, null) != null) {
+      log.warn("'{}' has been removed and is ignored.", KEY_FORCE_CREATE_ASSISTANT);
+    }
   }
 
   public AIType getAIType() {
@@ -329,10 +336,6 @@ public class Configuration {
   public boolean getIgnoreResolvedAIChatComments() {
     return getBoolean(
         KEY_IGNORE_RESOLVED_AI_CHAT_COMMENTS, DEFAULT_IGNORE_RESOLVED_AI_CHAT_COMMENTS);
-  }
-
-  public boolean getForceCreateAssistant() {
-    return getBoolean(KEY_FORCE_CREATE_ASSISTANT, DEFAULT_FORCE_CREATE_ASSISTANT);
   }
 
   public boolean getEnableMessageDebugging() {

@@ -27,8 +27,6 @@ import com.googlesource.gerrit.plugins.aicodereview.interfaces.mode.common.clien
 import com.googlesource.gerrit.plugins.aicodereview.interfaces.mode.common.client.api.openapi.ChatAIClient;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.client.api.gerrit.GerritChange;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.data.ChangeSetData;
-import com.googlesource.gerrit.plugins.aicodereview.mode.stateful.client.api.chatai.AIChatClientStateful;
-import com.googlesource.gerrit.plugins.aicodereview.mode.stateful.client.api.gerrit.GerritClientPatchSetStateful;
 import com.googlesource.gerrit.plugins.aicodereview.mode.stateless.client.api.chatai.AIChatClientStateless;
 import com.googlesource.gerrit.plugins.aicodereview.mode.stateless.client.api.gerrit.GerritClientPatchSetStateless;
 
@@ -43,26 +41,12 @@ public class GerritEventContextModule extends FactoryModule {
 
   @Override
   protected void configure() {
-    bind(ChatAIClient.class).to(getChatAIMode());
-    bind(GerritClientPatchSetInfo.class).to(getClientPatchSet());
+    bind(ChatAIClient.class).to(AIChatClientStateless.class);
+    bind(GerritClientPatchSetInfo.class).to(GerritClientPatchSetStateless.class);
 
     bind(Configuration.class).toInstance(config);
     bind(GerritChange.class).toInstance(new GerritChange(event));
     bind(ChangeSetData.class).toProvider(ChangeSetDataProvider.class).in(SINGLETON);
     bind(PluginDataHandler.class).toProvider(PluginDataHandlerProvider.class).in(Singleton.class);
-  }
-
-  private Class<? extends ChatAIClient> getChatAIMode() {
-    return switch (config.getAIMode()) {
-      case stateful -> AIChatClientStateful.class;
-      case stateless -> AIChatClientStateless.class;
-    };
-  }
-
-  private Class<? extends GerritClientPatchSetInfo> getClientPatchSet() {
-    return switch (config.getAIMode()) {
-      case stateful -> GerritClientPatchSetStateful.class;
-      case stateless -> GerritClientPatchSetStateless.class;
-    };
   }
 }

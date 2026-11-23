@@ -31,7 +31,6 @@ import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.api.openai
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.api.openai.AIChatResponseContent;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.data.ChangeSetData;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.review.ReviewBatch;
-import com.googlesource.gerrit.plugins.aicodereview.settings.Settings;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -82,7 +81,7 @@ public class PatchSetReviewer {
     commentProperties = gerritClient.getClientData(change).getCommentProperties();
     gerritCommentRange = new GerritCommentRange(gerritClient, change);
     String patchSet = gerritClient.getPatchSet(change);
-    if (patchSet.isEmpty() && config.getAIMode() == Settings.Modes.stateless) {
+    if (patchSet.isEmpty()) {
       log.info("No file to review has been found in the PatchSet");
       return;
     }

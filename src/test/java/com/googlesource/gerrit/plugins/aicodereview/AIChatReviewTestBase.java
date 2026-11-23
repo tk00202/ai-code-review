@@ -60,9 +60,6 @@ import com.googlesource.gerrit.plugins.aicodereview.mode.common.client.api.gerri
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.client.api.gerrit.GerritClientFacade;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.client.api.gerrit.GerritClientReview;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.data.ChangeSetData;
-import com.googlesource.gerrit.plugins.aicodereview.mode.stateful.client.api.chatai.AIChatClientStateful;
-import com.googlesource.gerrit.plugins.aicodereview.mode.stateful.client.api.gerrit.GerritClientPatchSetStateful;
-import com.googlesource.gerrit.plugins.aicodereview.mode.stateful.client.api.git.GitRepoFiles;
 import com.googlesource.gerrit.plugins.aicodereview.mode.stateless.client.api.chatai.AIChatClientStateless;
 import com.googlesource.gerrit.plugins.aicodereview.mode.stateless.client.api.gerrit.GerritClientPatchSetStateless;
 import java.io.IOException;
@@ -100,8 +97,6 @@ public class AIChatReviewTestBase extends AIChatTestBase {
   private static final int GPT_USER_ACCOUNT_ID = 1000000;
 
   @Rule public WireMockRule wireMockRule = new WireMockRule(9527);
-
-  @Mock protected GitRepoFiles gitRepoFiles;
 
   @Mock protected PluginDataHandlerProvider pluginDataHandlerProvider;
 
@@ -288,7 +283,6 @@ public class AIChatReviewTestBase extends AIChatTestBase {
                     install(new TestGerritEventContextModule(config, event));
 
                     bind(GerritClient.class).toInstance(gerritClient);
-                    bind(GitRepoFiles.class).toInstance(gitRepoFiles);
                     bind(ConfigCreator.class).toInstance(mockConfigCreator);
                     bind(PatchSetReviewer.class).toInstance(patchSetReviewer);
                     bind(PluginDataHandlerProvider.class).toInstance(pluginDataHandlerProvider);
@@ -365,11 +359,6 @@ public class AIChatReviewTestBase extends AIChatTestBase {
             patchEvent.patchSet = this::createPatchSetAttribute;
             when(patchEvent.getType()).thenReturn("patchset-created");
           };
-      case CHANGE_MERGED ->
-          event -> {
-            ChangeMergedEvent mergedEvent = (ChangeMergedEvent) event;
-            when(mergedEvent.getType()).thenReturn("change-merged");
-          };
     };
   }
 
@@ -393,16 +382,10 @@ public class AIChatReviewTestBase extends AIChatTestBase {
   }
 
   private ChatAIClient getChatGptClient() {
-    return switch (config.getAIMode()) {
-      case stateful -> new AIChatClientStateful(config, gitRepoFiles, pluginDataHandlerProvider);
-      case stateless -> new AIChatClientStateless(config);
-    };
+    return new AIChatClientStateless(config);
   }
 
   private GerritClientPatchSetInfo getGerritClientPatchSet() {
-    return switch (config.getAIMode()) {
-      case stateful -> new GerritClientPatchSetStateful(config, accountCacheMock);
-      case stateless -> new GerritClientPatchSetStateless(config, accountCacheMock);
-    };
+    return new GerritClientPatchSetStateless(config, accountCacheMock);
   }
 }
