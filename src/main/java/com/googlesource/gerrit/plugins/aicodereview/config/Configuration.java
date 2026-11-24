@@ -46,6 +46,9 @@ public class Configuration {
   public static final String OPENAI_DOMAIN = "https://api.openai.com";
   public static final String DEFAULT_CHATGPT_MODEL = "gpt-4o";
   public static final String DEFAULT_OPENAI_MODEL = "qwen2.5-coder";
+  public static final String DEFAULT_AI_CHAT_PANEL_SYSTEM_PROMPT =
+      "You are a helpful code review assistant inside Gerrit. Answer the user's question about"
+          + " the change below. Be concise and concrete.";
 
   public static final double DEFAULT_AI_CHAT_REVIEW_TEMPERATURE = 0.2;
   public static final double DEFAULT_AI_CHAT_COMMENT_TEMPERATURE = 1.0;
@@ -106,6 +109,7 @@ public class Configuration {
   public static final String KEY_AI_AUTH_HEADER_NAME = "aiAuthHeaderName";
   private static final String KEY_AI_MODEL = "aiModel";
   public static final String KEY_AI_MODELS = "aiModels";
+  public static final String KEY_AI_CHAT_SYSTEM_PROMPT = "aiChatSystemPrompt";
   public static final String KEY_STREAM_OUTPUT = "aiStreamOutput";
   private static final String KEY_AI_MODE = "aiMode";
   private static final String KEY_REVIEW_COMMIT_MESSAGES = "aiReviewCommitMessages";
@@ -192,6 +196,14 @@ public class Configuration {
     // an openAI compliant service like OLLAMA, then we use its appropriate default.
     return getString(
         KEY_AI_MODEL, getAIType() == AIType.OLLAMA ? DEFAULT_OPENAI_MODEL : DEFAULT_CHATGPT_MODEL);
+  }
+
+  /**
+   * System prompt of the Review Agent chat panel. Independent of {@code aiSystemPrompt}, which is
+   * only used for the automatic reviews and the replies to comments.
+   */
+  public String getAIChatSystemPrompt() {
+    return getString(KEY_AI_CHAT_SYSTEM_PROMPT, DEFAULT_AI_CHAT_PANEL_SYSTEM_PROMPT);
   }
 
   /**

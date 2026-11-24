@@ -182,6 +182,11 @@ Each request to the AI backend includes all the contextual information and instr
 - `aiModels`: Comma-separated list of additional models that users can choose from in the model selector of the
 Gerrit Review Agent chat panel (e.g. `gpt-4o-mini,gpt-4-turbo`). `aiModel` is always available and is the default.
 Only the listed models are accepted by the chat endpoint.
+- `aiChatSystemPrompt`: System prompt used by the Gerrit Review Agent chat panel. It is independent of
+`aiSystemPrompt`, which only applies to the automatic reviews and to the replies to comments. The default is
+"You are a helpful code review assistant inside Gerrit. Answer the user's question about the change below. Be
+concise and concrete.". To get the answers in another language, add it to the prompt, e.g.
+`aiChatSystemPrompt = "You are a helpful code review assistant inside Gerrit. Answer in Japanese."`.
 - `aiDomain`: The default if not specified is the ChatGPT domain `https://api.openai.com`.
 This correlates with the `aiType` field which defaults to CHATGPT if not specified.
 - `aiSystemPrompt`: You can modify the default system prompt ("Act as a PatchSet Reviewer") to your preferred prompt.

@@ -54,9 +54,6 @@ import org.apache.http.NameValuePair;
 @Singleton
 public class ChatAction implements RestModifyView<ChangeResource, ChatAction.Input> {
   private static final int MAX_PATCH_CHARS = 100_000;
-  private static final String SYSTEM_PROMPT =
-      "You are a helpful code review assistant inside Gerrit. Answer the user's question about"
-          + " the change below. Be concise and concrete.";
 
   public static class Input {
     public String prompt;
@@ -112,7 +109,7 @@ public class ChatAction implements RestModifyView<ChangeResource, ChatAction.Inp
                     false,
                     "messages",
                     List.of(
-                        Map.of("role", "system", "content", SYSTEM_PROMPT),
+                        Map.of("role", "system", "content", config.getAIChatSystemPrompt()),
                         Map.of(
                             "role",
                             "user",

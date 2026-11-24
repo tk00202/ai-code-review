@@ -11,8 +11,19 @@ import org.junit.Test;
 
 public class AIModelsConfigTest {
   private static Configuration config(String aiModel, String aiModels) {
+    return config(aiModel, aiModels, null, null);
+  }
+
+  private static Configuration config(
+      String aiModel, String aiModels, String aiSystemPrompt, String aiChatSystemPrompt) {
     PluginConfig.Update update =
         new PluginConfig.Update("ai-code-review", new Config(), Optional.empty());
+    if (aiSystemPrompt != null) {
+      update.setString("aiSystemPrompt", aiSystemPrompt);
+    }
+    if (aiChatSystemPrompt != null) {
+      update.setString("aiChatSystemPrompt", aiChatSystemPrompt);
+    }
     if (aiModel != null) {
       update.setString("aiModel", aiModel);
     }
@@ -34,5 +45,15 @@ public class AIModelsConfigTest {
   @Test
   public void duplicatesAndBlanksAreIgnored() {
     assertEquals(List.of("m1", "m2"), config("m1", "m1,,m2, m2").getAIModels());
+  }
+
+  @Test
+  public void chatSystemPromptIsIndependentOfAiSystemPrompt() {
+    assertEquals(
+        Configuration.DEFAULT_AI_CHAT_PANEL_SYSTEM_PROMPT,
+        config(null, null, "Review in Japanese", null).getAIChatSystemPrompt());
+    assertEquals(
+        "Answer in Japanese",
+        config(null, null, "Review in English", "Answer in Japanese").getAIChatSystemPrompt());
   }
 }
