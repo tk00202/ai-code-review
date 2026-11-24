@@ -21,6 +21,7 @@ import com.google.inject.AbstractModule;
 import com.google.inject.multibindings.Multibinder;
 import com.googlesource.gerrit.plugins.aicodereview.listener.GerritListener;
 import com.googlesource.gerrit.plugins.aicodereview.restapi.ChatAction;
+import com.googlesource.gerrit.plugins.aicodereview.restapi.ModelsAction;
 
 public class Module extends AbstractModule {
   @Override
@@ -35,6 +36,7 @@ public class Module extends AbstractModule {
           @Override
           protected void configure() {
             post(ChangeResource.CHANGE_KIND, "chat").to(ChatAction.class);
+            get(ChangeResource.CHANGE_KIND, "models").to(ModelsAction.class);
           }
         });
   }

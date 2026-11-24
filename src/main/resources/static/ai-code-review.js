@@ -5,6 +5,8 @@
  */
 Gerrit.install(plugin => {
   const ACTION_FREE_CHAT = 1;
+  const changeRef = change =>
+    `${encodeURIComponent(change.project)}~${change._number}`;
 
   plugin.aiCodeReview().register({
     supports_add_context: false,
@@ -12,13 +14,18 @@ Gerrit.install(plugin => {
     supports_more_menu: false,
     supports_this_change: true,
 
-    getModels() {
-      return Promise.resolve({
-        models: [
-          {model_id: 'default', short_text: 'Default', full_display_text: 'Default model'},
-        ],
-        default_model_id: 'default',
-      });
+    getModels(change) {
+      return plugin
+        .restApi()
+        .get(`/changes/${changeRef(change)}/${plugin.getPluginName()}~models`)
+        .then(res => ({
+          models: res.models.map(id => ({
+            model_id: id,
+            short_text: id,
+            full_display_text: id,
+          })),
+          default_model_id: res.default_model || res.models[0],
+        }));
     },
 
     getActions() {
@@ -35,11 +42,11 @@ Gerrit.install(plugin => {
     },
 
     chat(req, listener) {
-      const changeId = `${encodeURIComponent(req.change.project)}~${req.change._number}`;
       plugin
         .restApi()
-        .post(`/changes/${changeId}/${plugin.getPluginName()}~chat`, {
+        .post(`/changes/${changeRef(req.change)}/${plugin.getPluginName()}~chat`, {
           prompt: req.prompt,
+          model: req.model_name,
         })
         .then(res => {
           listener.emitResponse({

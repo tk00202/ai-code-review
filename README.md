@@ -179,6 +179,9 @@ Each request to the AI backend includes all the contextual information and instr
 ### Optional Parameters
 
 - `aiModel`: The default model is `gpt-4o`. You can also configure it to `gpt-3.5-turbo` or `gpt-4-turbo`.
+- `aiModels`: Comma-separated list of additional models that users can choose from in the model selector of the
+Gerrit Review Agent chat panel (e.g. `gpt-4o-mini,gpt-4-turbo`). `aiModel` is always available and is the default.
+Only the listed models are accepted by the chat endpoint.
 - `aiDomain`: The default if not specified is the ChatGPT domain `https://api.openai.com`.
 This correlates with the `aiType` field which defaults to CHATGPT if not specified.
 - `aiSystemPrompt`: You can modify the default system prompt ("Act as a PatchSet Reviewer") to your preferred prompt.

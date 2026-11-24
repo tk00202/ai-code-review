@@ -60,6 +60,9 @@ public class ChatAction implements RestModifyView<ChangeResource, ChatAction.Inp
 
   public static class Input {
     public String prompt;
+
+    /** Optional; must be one of {@link Configuration#getAIModels()}. */
+    public String model;
   }
 
   public static class Output {
@@ -88,6 +91,11 @@ public class ChatAction implements RestModifyView<ChangeResource, ChatAction.Inp
     }
     Configuration config = configCreator.createConfig(rsrc.getProject(), rsrc.getChange().getKey());
 
+    String model = Strings.isNullOrEmpty(input.model) ? config.getAIModel() : input.model;
+    if (!config.getAIModels().contains(model)) {
+      throw new BadRequestException("model is not allowed: " + model);
+    }
+
     String changeId = rsrc.getProject().get() + "~" + rsrc.getChange().getId().get();
     String patch = gerritApi.changes().id(changeId).current().patch().asString();
     if (patch.length() > MAX_PATCH_CHARS) {
@@ -99,7 +107,7 @@ public class ChatAction implements RestModifyView<ChangeResource, ChatAction.Inp
             .toJson(
                 Map.of(
                     "model",
-                    config.getAIModel(),
+                    model,
                     "stream",
                     false,
                     "messages",

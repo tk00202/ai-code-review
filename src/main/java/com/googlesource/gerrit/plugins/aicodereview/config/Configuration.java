@@ -23,8 +23,10 @@ import com.google.gerrit.server.util.ManualRequestContext;
 import com.google.gerrit.server.util.OneOffRequestContext;
 import com.googlesource.gerrit.plugins.aicodereview.settings.Settings.AIType;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -103,6 +105,7 @@ public class Configuration {
   public static final String KEY_AI_CHAT_ENDPOINT = "aiChatEndpoint";
   public static final String KEY_AI_AUTH_HEADER_NAME = "aiAuthHeaderName";
   private static final String KEY_AI_MODEL = "aiModel";
+  public static final String KEY_AI_MODELS = "aiModels";
   public static final String KEY_STREAM_OUTPUT = "aiStreamOutput";
   private static final String KEY_AI_MODE = "aiMode";
   private static final String KEY_REVIEW_COMMIT_MESSAGES = "aiReviewCommitMessages";
@@ -189,6 +192,21 @@ public class Configuration {
     // an openAI compliant service like OLLAMA, then we use its appropriate default.
     return getString(
         KEY_AI_MODEL, getAIType() == AIType.OLLAMA ? DEFAULT_OPENAI_MODEL : DEFAULT_CHATGPT_MODEL);
+  }
+
+  /**
+   * Models selectable in the Review Agent chat panel: the default model first, followed by the
+   * comma-separated models of the optional {@code aiModels} setting (duplicates removed).
+   */
+  public List<String> getAIModels() {
+    Set<String> models = new LinkedHashSet<>();
+    models.add(getAIModel());
+    for (String model : splitConfig(getString(KEY_AI_MODELS, ""))) {
+      if (!model.isBlank()) {
+        models.add(model.trim());
+      }
+    }
+    return List.copyOf(models);
   }
 
   public boolean getAIReviewPatchSet() {
