@@ -62,6 +62,7 @@ public class AIChatClientStateless extends AIChatClient implements ChatAIClient 
     String changeId = change.getFullChangeId();
     log.info(
         "Processing STATELESS AIChat Request with changeId: {}, Patch Set: {}", changeId, patchSet);
+    applyRequestedModel(changeSetData);
     for (int attemptInd = 0; attemptInd < REVIEW_ATTEMPT_LIMIT; attemptInd++) {
       HttpRequest request = createRequest(config, changeSetData, patchSet);
       log.debug("AIChat request: {}", request.toString());
@@ -80,6 +81,19 @@ public class AIChatClientStateless extends AIChatClient implements ChatAIClient 
       }
     }
     throw new RuntimeException("Failed to receive valid AIChat response");
+  }
+
+  /** `/review --model=<id>`: this review uses the given model, if it is one of the offered ones. */
+  private void applyRequestedModel(ChangeSetData changeSetData) {
+    String modelId = changeSetData.getReviewModel();
+    if (modelId == null) return;
+    Configuration.ChatModel model = config.resolveChatModel(modelId);
+    if (model == null) {
+      log.warn("Model '{}' requested by the review command is not available: ignored", modelId);
+      return;
+    }
+    log.info("Review with the requested model '{}'", modelId);
+    config.useReviewModel(model);
   }
 
   protected HttpRequest createRequest(

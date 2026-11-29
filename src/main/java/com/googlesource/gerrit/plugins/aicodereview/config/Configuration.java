@@ -151,6 +151,9 @@ public class Configuration {
   /** Providers of ai-code-review.config, by name. Empty: the flat legacy keys are used. */
   private final Map<String, AIProvider> providers;
 
+  /** Model requested for the current review only, see {@link #useReviewModel}. */
+  private ChatModel reviewModel;
+
   /** A model selectable in the chat panel, together with the provider that serves it. */
   public record ChatModel(AIProvider provider, String model) {}
 
@@ -213,7 +216,18 @@ public class Configuration {
     return aiDomain.endsWith("/") ? aiDomain.substring(0, aiDomain.length() - 1) : aiDomain;
   }
 
+  /**
+   * Uses the given model (and its provider) instead of the configured ones. Applies to this
+   * Configuration only, which is created for each event: it is how `/review --model=...` works.
+   */
+  public void useReviewModel(ChatModel model) {
+    reviewModel = model;
+  }
+
   public String getAIModel() {
+    if (reviewModel != null) {
+      return reviewModel.model();
+    }
     // default to the chatGPT model if nothing is specified, excecpt if we are using
     // an openAI compliant service like OLLAMA, then we use its appropriate default.
     AIProvider provider = getActiveProvider();
@@ -230,6 +244,9 @@ public class Configuration {
   public AIProvider getActiveProvider() {
     if (providers.isEmpty()) {
       return null;
+    }
+    if (reviewModel != null) {
+      return reviewModel.provider();
     }
     String name = getString(KEY_AI_PROVIDER, "").trim();
     if (name.isEmpty()) {

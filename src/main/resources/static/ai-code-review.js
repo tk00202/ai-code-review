@@ -1,12 +1,55 @@
 /**
  * Registers this plugin as a provider for Gerrit's "Review Agent" chat panel.
- * Minimal implementation: chat() plus the static getModels()/getActions() that
- * the panel needs before it becomes usable.
+ *
+ * - chat(): a question about the change is answered by the AI backend; a prompt starting with
+ *   "/" is a command (/review, /review_last, /directive) that is sent to the review bot.
+ * - getModels()/getActions(): the models to select from, and the actions of the splash page.
  */
 Gerrit.install(plugin => {
   const ACTION_FREE_CHAT = 1;
+  const ACTION_CUSTOM = 6;
+
   const changeRef = change =>
     `${encodeURIComponent(change.project)}~${change._number}`;
+  const endpoint = (change, name) =>
+    `/changes/${changeRef(change)}/${plugin.getPluginName()}~${name}`;
+
+  const COMMAND_ACTIONS = [
+    {
+      id: 'review',
+      display_text: 'Review this change',
+      subtext: '/review',
+      hover_text: 'Review the whole change (/review)',
+      initial_user_prompt: '/review',
+    },
+    {
+      id: 'review-last',
+      display_text: 'Review the last patch set',
+      subtext: '/review_last',
+      hover_text: 'Review only the last patch set (/review_last)',
+      initial_user_prompt: '/review_last',
+    },
+  ].map(action => ({
+    ...action,
+    action_type: ACTION_CUSTOM,
+    enable_splash_page_card: true,
+    enable_send_without_input: true,
+  }));
+
+  const respond = (listener, text) => {
+    listener.emitResponse({
+      response_parts: [{id: 0, text}],
+      references: [],
+      citations: [],
+      timestamp_millis: Date.now(),
+    });
+    listener.done();
+  };
+
+  const fail = (listener, e) => {
+    listener.emitError(e && e.message ? e.message : String(e));
+    listener.done();
+  };
 
   plugin.aiCodeReview().register({
     supports_add_context: false,
@@ -17,7 +60,7 @@ Gerrit.install(plugin => {
     getModels(change) {
       return plugin
         .restApi()
-        .get(`/changes/${changeRef(change)}/${plugin.getPluginName()}~models`)
+        .get(endpoint(change, 'models'))
         .then(res => ({
           models: res.models.map(id => ({
             model_id: id,
@@ -36,31 +79,31 @@ Gerrit.install(plugin => {
             action_type: ACTION_FREE_CHAT,
             display_text: 'Ask a question',
           },
+          ...COMMAND_ACTIONS,
         ],
         default_action_id: 'free-chat',
       });
     },
 
     chat(req, listener) {
+      // "@ai_review /review" is accepted as well as "/review"
+      const prompt = (req.prompt || '').trim().replace(/^@\S+\s+(?=\/)/, '');
+      if (prompt.startsWith('/')) {
+        plugin
+          .restApi()
+          .post(endpoint(req.change, 'command'), {command: prompt, model: req.model_name})
+          .then(res => respond(listener, res.text))
+          .catch(e => fail(listener, e));
+        return;
+      }
       plugin
         .restApi()
-        .post(`/changes/${changeRef(req.change)}/${plugin.getPluginName()}~chat`, {
+        .post(endpoint(req.change, 'chat'), {
           prompt: req.prompt,
           model: req.model_name,
         })
-        .then(res => {
-          listener.emitResponse({
-            response_parts: [{id: 0, text: res.text}],
-            references: [],
-            citations: [],
-            timestamp_millis: Date.now(),
-          });
-          listener.done();
-        })
-        .catch(e => {
-          listener.emitError(e && e.message ? e.message : String(e));
-          listener.done();
-        });
+        .then(res => respond(listener, res.text))
+        .catch(e => fail(listener, e));
     },
   });
 });

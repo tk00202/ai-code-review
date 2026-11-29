@@ -42,7 +42,8 @@ public class ClientCommands extends ClientBase {
 
   private enum ReviewOptionSet {
     FILTER,
-    DEBUG
+    DEBUG,
+    MODEL
   }
 
   private enum ConfigureOptionSet {
@@ -58,7 +59,8 @@ public class ClientCommands extends ClientBase {
   private static final Map<String, ReviewOptionSet> REVIEW_OPTION_MAP =
       Map.of(
           "filter", ReviewOptionSet.FILTER,
-          "debug", ReviewOptionSet.DEBUG);
+          "debug", ReviewOptionSet.DEBUG,
+          "model", ReviewOptionSet.MODEL);
   private static final List<CommandSet> REVIEW_COMMANDS =
       new ArrayList<>(List.of(CommandSet.REVIEW, CommandSet.REVIEW_LAST));
   private static final List<CommandSet> HISTORY_COMMANDS =
@@ -197,6 +199,10 @@ public class ClientCommands extends ClientBase {
                 "Unable to set Response Mode to Debug: `enableMessageDebugging` config "
                     + "must be set to true");
           }
+          break;
+        case MODEL:
+          log.debug("Model requested for this review: {}", optionValue);
+          changeSetData.setReviewModel(optionValue);
           break;
       }
     } else if (command == CommandSet.CONFIGURE && config.getEnableMessageDebugging()) {

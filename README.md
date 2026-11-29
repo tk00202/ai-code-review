@@ -355,6 +355,20 @@ commands outlined in this section.
 
   **NOTE**: The usage of `--debug` option is disabled by default. To enable it, `enableMessageDebugging` setting must be
   set to true.
+- `--model=<id>`: Uses the given model for this review only, instead of `aiModel`. The id must be one of the models
+  offered by the Review Agent chat panel (`aiModels`, or `<provider>/<model>` with the providers of
+  `ai-code-review.config`); the provider of the model is used too. An unknown id is ignored (a warning is logged) and the
+  configured model is used. Example: `/review --model=local/Qwen3.5-4B`.
+
+#### Commands from the Review Agent chat panel
+
+The commands `/review`, `/review_last` (with the `--filter` and `--debug` options) and `/directive <DIRECTIVE_CONTENT>`
+can be typed in the Gerrit Review Agent chat panel (a leading `@<gerritUserName>` is accepted too). The model selected in
+the panel is passed to `/review` and `/review_last` as `--model=`, so that the review uses it; the splash page also offers "Review this change" and "Review the
+last patch set" cards. The plugin posts the command as a Patch Set comment addressed to the ChatGPT Gerrit user, on
+behalf of the user of the panel, exactly as if it had been typed in the reply box: the comment is visible on the change,
+and the review is then handled as described above, its result being posted as comments of the change (not in the panel).
+Any other text typed in the panel is a question for the AI (see `aiChatSystemPrompt`).
 
 ### Directives
 

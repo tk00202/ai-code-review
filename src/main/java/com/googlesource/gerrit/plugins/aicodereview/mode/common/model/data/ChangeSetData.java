@@ -37,6 +37,8 @@ public class ChangeSetData {
   private Boolean replyFilterEnabled = true;
   private Boolean debugReviewMode = false;
   private Boolean hideAICodeReview = false;
+  // Model requested for this review only (`/review --model=<id>`); null: the configured one
+  private String reviewModel;
   private Set<String> directives = new HashSet<>();
   private String reviewSystemMessage;
 
