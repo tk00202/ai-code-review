@@ -16,14 +16,19 @@ package com.googlesource.gerrit.plugins.aicodereview.mode.stateless.client.api;
 
 import com.google.common.base.Strings;
 import com.googlesource.gerrit.plugins.aicodereview.config.Configuration;
+import com.googlesource.gerrit.plugins.aicodereview.settings.Settings.AIType;
 
 public class UriResourceLocatorStateless {
 
   public static String getChatResourceUri(Configuration configuration) {
+    return getChatResourceUri(configuration.getAIType(), configuration.getChatEndpoint());
+  }
+
+  public static String getChatResourceUri(AIType aiType, String chatEndpoint) {
     // different resource Uri endpoints exist for each aiType we support.
     // some have backward compatible endpoints, but some do not.  This abstracts the knowledge
     // of which to call for which aiType set in the configuration settings.
-    switch (configuration.getAIType()) {
+    switch (aiType) {
       case CHATGPT:
       // ollama has an OpenAI compatible completions URI endpoint now,
       // use so that the tools_calls format is used for returned data by default saving
@@ -43,7 +48,6 @@ public class UriResourceLocatorStateless {
         // the existing
         // chatCompletionsUri.. Usually you will provide the optional chatEndpoint configuration
         // option.
-        final String chatEndpoint = configuration.getChatEndpoint();
         // fallback onto chatCompletions api if nothing has been specified.
         return Strings.isNullOrEmpty(chatEndpoint) ? chatCompletionsUri() : chatEndpoint;
       default:

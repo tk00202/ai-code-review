@@ -176,6 +176,65 @@ Each request to the AI backend includes all the contextual information and instr
 > API is deprecated. Configurations that still contain `aiMode = stateful` keep working: a warning is logged and the
 > plugin runs as before in Stateless mode. The `forceCreateAssistant` option is ignored.
 
+### Multiple AI providers
+
+By default the connection to the AI backend is described by the flat `aiType`, `aiDomain`, `aiToken`... keys of the
+`[plugin "ai-code-review"]` section (a single provider). To use several providers, e.g. ChatGPT and a local Ollama,
+define them in the separate file `$gerrit_site/etc/ai-code-review.config`, one `[provider "<name>"]` subsection each
+(`gerrit.config` cannot hold subsections inside the plugin section):
+
+```
+[provider "openai"]
+    type = CHATGPT
+    token = sk-...
+    models = gpt-4o, gpt-4o-mini
+[provider "local"]
+    type = OLLAMA
+    domain = http://ollama:11434
+    models = qwen2.5-coder, llama3
+[provider "gateway"]
+    type = GENERIC
+    domain = https://llm.example.com
+    chatEndpoint = /api/chat
+    authHeaderName = X-Api-Key
+    token = ...
+    models = my-model
+```
+
+- `type`: `CHATGPT` (default), `OLLAMA`, `AZUREOPENAI` or `GENERIC`, as the `aiType` option.
+- `domain`, `token`, `chatEndpoint`, `authHeaderName`: as `aiDomain`, `aiToken`, `aiChatEndpoint` and
+`aiAuthHeaderName`. `domain` is mandatory for `OLLAMA`; `token` is required by the types that authenticate.
+- `models`: the models of the provider that users can select in the Review Agent chat panel (comma-separated, the key
+may be repeated). When omitted, the default model of the type is offered.
+
+In the `[plugin "ai-code-review"]` section of `gerrit.config` or of the `project.config`:
+
+- `aiProvider`: the provider used by the automatic reviews and by the replies to comments. When not set, the first
+provider by name is used. `aiModel` selects its model (default: the first model of the provider).
+- `aiProviders`: comma-separated names of the providers offered by the chat panel (default: all of them), e.g. to
+restrict a project. These are the names of the `[provider "<name>"]` subsections, which are case-sensitive: not the
+`type` (`OLLAMA`...). Names that match no provider are ignored.
+
+The chat panel lists the models as `<provider>/<model>`; only the listed ones are accepted by the chat endpoint.
+
+Where each setting is read from:
+
+| Settings | File |
+|---|---|
+| `[provider "<name>"]`: `type`, `domain`, `token`, `chatEndpoint`, `authHeaderName`, `models` | `etc/ai-code-review.config` (and `etc/ai-code-review.secure.config`) |
+| `[plugin "ai-code-review"]`: `aiProvider`, `aiProviders`, `aiModel` and all the other options of this document | `etc/gerrit.config`, and the `project.config` of the project |
+
+A `[plugin "ai-code-review"]` section written in `ai-code-review.config` is **not** read.
+
+**Notes**:
+
+- Once a provider is defined, the flat `aiType`, `aiDomain`, `aiToken`, `aiChatEndpoint` and `aiAuthHeaderName` keys are
+ignored, and `aiModels` is replaced by the `models` of the providers. Without any provider the plugin works as before.
+- Tokens can be kept out of `ai-code-review.config`: put them in `$gerrit_site/etc/ai-code-review.secure.config`
+(same format, e.g. `[provider "openai"]` with `token = sk-...`), which Gerrit reads in addition and takes precedence.
+Restrict the permissions of these files (e.g. `chmod 600`) and do not put tokens in the `project.config`.
+- Gerrit reads these files once: restart Gerrit after changing them.
+
 ### Optional Parameters
 
 - `aiModel`: The default model is `gpt-4o`. You can also configure it to `gpt-3.5-turbo` or `gpt-4-turbo`.

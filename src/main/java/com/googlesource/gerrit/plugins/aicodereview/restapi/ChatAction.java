@@ -29,9 +29,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
+import com.googlesource.gerrit.plugins.aicodereview.config.AIProvider;
 import com.googlesource.gerrit.plugins.aicodereview.config.ConfigCreator;
 import com.googlesource.gerrit.plugins.aicodereview.config.Configuration;
-import com.googlesource.gerrit.plugins.aicodereview.mode.stateless.client.api.UriResourceLocatorStateless;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -58,7 +58,7 @@ public class ChatAction implements RestModifyView<ChangeResource, ChatAction.Inp
   public static class Input {
     public String prompt;
 
-    /** Optional; must be one of {@link Configuration#getAIModels()}. */
+    /** Optional; must be one of {@link Configuration#getChatModelIds()}. */
     public String model;
   }
 
@@ -88,10 +88,13 @@ public class ChatAction implements RestModifyView<ChangeResource, ChatAction.Inp
     }
     Configuration config = configCreator.createConfig(rsrc.getProject(), rsrc.getChange().getKey());
 
-    String model = Strings.isNullOrEmpty(input.model) ? config.getAIModel() : input.model;
-    if (!config.getAIModels().contains(model)) {
-      throw new BadRequestException("model is not allowed: " + model);
+    String modelId =
+        Strings.isNullOrEmpty(input.model) ? config.getDefaultChatModelId() : input.model;
+    Configuration.ChatModel target = config.resolveChatModel(modelId);
+    if (target == null) {
+      throw new BadRequestException("model is not allowed: " + modelId);
     }
+    AIProvider provider = target.provider();
 
     String changeId = rsrc.getProject().get() + "~" + rsrc.getChange().getId().get();
     String patch = gerritApi.changes().id(changeId).current().patch().asString();
@@ -104,7 +107,7 @@ public class ChatAction implements RestModifyView<ChangeResource, ChatAction.Inp
             .toJson(
                 Map.of(
                     "model",
-                    model,
+                    target.model(),
                     "stream",
                     false,
                     "messages",
@@ -119,12 +122,10 @@ public class ChatAction implements RestModifyView<ChangeResource, ChatAction.Inp
     HttpRequest.Builder builder =
         HttpRequest.newBuilder()
             .header(HttpHeaders.CONTENT_TYPE, "application/json")
-            .uri(
-                URI.create(
-                    config.getAIDomain() + UriResourceLocatorStateless.getChatResourceUri(config)))
+            .uri(URI.create(provider.getDomain() + provider.getChatResourceUri()))
             .timeout(Duration.ofMinutes(5))
             .POST(HttpRequest.BodyPublishers.ofString(body));
-    NameValuePair authHeader = config.getAuthorizationHeaderInfo();
+    NameValuePair authHeader = provider.getAuthorizationHeaderInfo();
     if (authHeader != null) {
       builder.header(authHeader.getName(), authHeader.getValue());
     }

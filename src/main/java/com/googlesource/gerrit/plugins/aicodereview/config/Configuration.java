@@ -14,8 +14,6 @@
 
 package com.googlesource.gerrit.plugins.aicodereview.config;
 
-import com.google.common.base.Strings;
-import com.google.common.net.HttpHeaders;
 import com.google.gerrit.entities.Account;
 import com.google.gerrit.extensions.api.GerritApi;
 import com.google.gerrit.server.config.PluginConfig;
@@ -26,12 +24,12 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.http.NameValuePair;
-import org.apache.http.message.BasicNameValuePair;
 import org.eclipse.jgit.annotations.NonNull;
 
 @Slf4j
@@ -110,6 +108,8 @@ public class Configuration {
   private static final String KEY_AI_MODEL = "aiModel";
   public static final String KEY_AI_MODELS = "aiModels";
   public static final String KEY_AI_CHAT_SYSTEM_PROMPT = "aiChatSystemPrompt";
+  public static final String KEY_AI_PROVIDER = "aiProvider";
+  public static final String KEY_AI_PROVIDERS = "aiProviders";
   public static final String KEY_STREAM_OUTPUT = "aiStreamOutput";
   private static final String KEY_AI_MODE = "aiMode";
   private static final String KEY_REVIEW_COMMIT_MESSAGES = "aiReviewCommitMessages";
@@ -148,6 +148,12 @@ public class Configuration {
   @Getter private final String gerritUserEmail;
   @Getter private final GerritApi gerritApi;
 
+  /** Providers of ai-code-review.config, by name. Empty: the flat legacy keys are used. */
+  private final Map<String, AIProvider> providers;
+
+  /** A model selectable in the chat panel, together with the provider that serves it. */
+  public record ChatModel(AIProvider provider, String model) {}
+
   public Configuration(
       OneOffRequestContext context,
       GerritApi gerritApi,
@@ -155,6 +161,18 @@ public class Configuration {
       PluginConfig projectConfig,
       String gerritUserEmail,
       Account.Id userId) {
+    this(context, gerritApi, globalConfig, projectConfig, gerritUserEmail, userId, Map.of());
+  }
+
+  public Configuration(
+      OneOffRequestContext context,
+      GerritApi gerritApi,
+      PluginConfig globalConfig,
+      PluginConfig projectConfig,
+      String gerritUserEmail,
+      Account.Id userId,
+      Map<String, AIProvider> providers) {
+    this.providers = providers;
     this.context = context;
     this.gerritApi = gerritApi;
     this.globalConfig = globalConfig;
@@ -169,8 +187,8 @@ public class Configuration {
 
   public String getAIToken() {
     // The Aitoken isn't required for all aiTypes.
-
-    return getValidatedOrThrow(KEY_AI_TOKEN);
+    AIProvider provider = getActiveProvider();
+    return provider != null ? provider.getToken() : getValidatedOrThrow(KEY_AI_TOKEN);
   }
 
   public String getGerritUserName() {
@@ -178,6 +196,10 @@ public class Configuration {
   }
 
   public String getAIDomain() {
+    AIProvider provider = getActiveProvider();
+    if (provider != null) {
+      return provider.getDomain();
+    }
     // AiDomain is not a required field UNLESS we are using OLLAMA which is a local / private based
     // instance by its very nature. it makes more sense to enforce that it is a required field for
     // when
@@ -194,8 +216,99 @@ public class Configuration {
   public String getAIModel() {
     // default to the chatGPT model if nothing is specified, excecpt if we are using
     // an openAI compliant service like OLLAMA, then we use its appropriate default.
+    AIProvider provider = getActiveProvider();
     return getString(
-        KEY_AI_MODEL, getAIType() == AIType.OLLAMA ? DEFAULT_OPENAI_MODEL : DEFAULT_CHATGPT_MODEL);
+        KEY_AI_MODEL,
+        provider != null ? provider.getDefaultModel() : AIProvider.getDefaultModel(getAIType()));
+  }
+
+  /**
+   * The provider used by the automatic reviews: the one named by {@code aiProvider}, or the first
+   * one (by name) when not set. {@code null} when no provider is defined in ai-code-review.config,
+   * in which case the flat legacy keys apply.
+   */
+  public AIProvider getActiveProvider() {
+    if (providers.isEmpty()) {
+      return null;
+    }
+    String name = getString(KEY_AI_PROVIDER, "").trim();
+    if (name.isEmpty()) {
+      return providers.values().iterator().next();
+    }
+    AIProvider provider = providers.get(name);
+    if (provider == null) {
+      throw new RuntimeException(
+          String.format(
+              "%s '%s' is not defined in ai-code-review.config (defined: %s)",
+              KEY_AI_PROVIDER, name, providers.keySet()));
+    }
+    return provider;
+  }
+
+  /** Providers offered by the chat panel: all, or the ones listed in {@code aiProviders}. */
+  private List<AIProvider> getChatProviders() {
+    Set<String> allowed = new LinkedHashSet<>();
+    for (String name : splitConfig(getString(KEY_AI_PROVIDERS, ""))) {
+      if (!name.isBlank()) {
+        allowed.add(name.trim());
+      }
+    }
+    return providers.values().stream()
+        .filter(p -> allowed.isEmpty() || allowed.contains(p.getName()))
+        .toList();
+  }
+
+  /** The legacy flat keys ({@code aiType}, {@code aiDomain}...) viewed as a provider. */
+  private AIProvider getLegacyProvider() {
+    return new AIProvider(
+        AIProvider.LEGACY_NAME,
+        getLegacyAIType(),
+        getString(KEY_AI_DOMAIN, null),
+        getString(KEY_AI_TOKEN, null),
+        getString(KEY_AI_CHAT_ENDPOINT, ""),
+        getString(KEY_AI_AUTH_HEADER_NAME, ""),
+        List.of(),
+        true);
+  }
+
+  /**
+   * Ids of the models selectable in the chat panel, the default one first. With providers they are
+   * {@code providerName/model}; with the legacy keys they are the plain model names.
+   */
+  public List<String> getChatModelIds() {
+    if (providers.isEmpty()) {
+      return getAIModels();
+    }
+    Set<String> ids = new LinkedHashSet<>();
+    ids.add(getDefaultChatModelId());
+    for (AIProvider provider : getChatProviders()) {
+      List<String> models =
+          provider.getModels().isEmpty()
+              ? List.of(AIProvider.getDefaultModel(provider.getType()))
+              : provider.getModels();
+      for (String model : models) {
+        ids.add(provider.getName() + "/" + model);
+      }
+    }
+    return List.copyOf(ids);
+  }
+
+  public String getDefaultChatModelId() {
+    AIProvider provider = getActiveProvider();
+    return provider == null ? getAIModel() : provider.getName() + "/" + getAIModel();
+  }
+
+  /** Resolves a chat model id; {@code null} when it is not one of {@link #getChatModelIds()}. */
+  public ChatModel resolveChatModel(String id) {
+    if (id == null || !getChatModelIds().contains(id)) {
+      return null;
+    }
+    if (providers.isEmpty()) {
+      return new ChatModel(getLegacyProvider(), id);
+    }
+    int slash = id.indexOf('/');
+    AIProvider provider = providers.get(id.substring(0, slash));
+    return provider == null ? null : new ChatModel(provider, id.substring(slash + 1));
   }
 
   /**
@@ -240,6 +353,11 @@ public class Configuration {
   }
 
   public AIType getAIType() {
+    AIProvider provider = getActiveProvider();
+    return provider != null ? provider.getType() : getLegacyAIType();
+  }
+
+  private AIType getLegacyAIType() {
     // return default type of CHATGPT if no value has been specified.
     // Leaving the default behaviour of this plugin as it was historically.
     String aiType = getString(KEY_AI_TYPE, "CHATGPT");
@@ -250,13 +368,15 @@ public class Configuration {
   public String getChatEndpoint() {
     // optional, and only used when combined with the "GENERIC" aiType, for testing
     // of new or not yet supported ai frameworks.
-    return getString(KEY_AI_CHAT_ENDPOINT, "");
+    AIProvider provider = getActiveProvider();
+    return provider != null ? provider.getChatEndpoint() : getString(KEY_AI_CHAT_ENDPOINT, "");
   }
 
   public String getAuthHeaderName() {
     // optional, and only used when combined with the "GENERIC" aiType, for testing
     // of new or not yet supported ai frameworks.
-    return getString(KEY_AI_AUTH_HEADER_NAME, "");
+    AIProvider provider = getActiveProvider();
+    return provider != null ? provider.getAuthHeaderName() : getString(KEY_AI_AUTH_HEADER_NAME, "");
   }
 
   public boolean getAIReviewCommitMessages() {
@@ -377,24 +497,11 @@ public class Configuration {
   }
 
   public NameValuePair getAuthorizationHeaderInfo() {
-    switch (getAIType()) {
-      case AZUREOPENAI:
-        return new BasicNameValuePair(AUTH_HEADER_API_KEY, getAIToken());
-      case OLLAMA:
-      case GENERIC:
-        // by default no auth header is required for ollama so return null for no auth.
-        // But if they wish to add some auth requirements, maybe for hosted setup,
-        // then allow the header to be generically specified, same as the GENERIC configuration.
-        return !Strings.isNullOrEmpty(getAuthHeaderName())
-            ? new BasicNameValuePair(getAuthHeaderName(), getAIToken())
-            : null;
-      case CHATGPT:
-      default:
-        // by default, or for chatGpt use bearer token, if someone is adding a new aiType, it can
-        // fall
-        // into this block - or they will need to extend the cases above.
-        return new BasicNameValuePair(HttpHeaders.AUTHORIZATION, "Bearer " + getAIToken());
-    }
+    AIProvider provider = getActiveProvider();
+    return provider != null
+        ? provider.getAuthorizationHeaderInfo()
+        : AIProvider.buildAuthorizationHeader(
+            getLegacyAIType(), getAuthHeaderName(), this::getAIToken);
   }
 
   public String getString(String key, String defaultValue) {

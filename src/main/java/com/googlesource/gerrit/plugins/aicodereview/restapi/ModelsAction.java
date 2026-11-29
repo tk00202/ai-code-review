@@ -48,8 +48,8 @@ public class ModelsAction implements RestReadView<ChangeResource> {
   public Response<Output> apply(ChangeResource rsrc) throws Exception {
     Configuration config = configCreator.createConfig(rsrc.getProject(), rsrc.getChange().getKey());
     Output output = new Output();
-    output.models = config.getAIModels();
-    output.defaultModel = config.getAIModel();
+    output.models = config.getChatModelIds();
+    output.defaultModel = config.getDefaultChatModelId();
     return Response.ok(output);
   }
 }

@@ -100,7 +100,14 @@ public class ConfigCreator {
                             "Given account %s doesn't exist",
                             globalConfig.getString(Configuration.KEY_GERRIT_USERNAME))));
     Configuration config =
-        new Configuration(context, gerritApi, globalConfig, projectConfig, email, accountId);
+        new Configuration(
+            context,
+            gerritApi,
+            globalConfig,
+            projectConfig,
+            email,
+            accountId,
+            AIProvider.loadAll(configFactory.getGlobalPluginConfig(pluginName)));
     config.warnAboutRemovedSettings();
     return config;
   }
