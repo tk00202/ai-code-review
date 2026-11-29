@@ -17,6 +17,7 @@ package com.googlesource.gerrit.plugins.aicodereview.mode.stateless.client.api.g
 import static java.util.stream.Collectors.toList;
 
 import com.google.common.annotations.VisibleForTesting;
+import com.google.gerrit.extensions.api.changes.RevisionApi;
 import com.google.gerrit.extensions.common.FileInfo;
 import com.google.gerrit.server.account.AccountCache;
 import com.google.gerrit.server.util.ManualRequestContext;
@@ -54,7 +55,7 @@ public class GerritClientPatchSetStateless extends GerritClientPatchSet
 
   private List<String> getAffectedFiles(GerritChange change, int revisionBase) throws Exception {
     try (ManualRequestContext requestContext = config.openRequestContext()) {
-      Map<String, FileInfo> files =
+      RevisionApi revision =
           config
               .getGerritApi()
               .changes()
@@ -62,8 +63,11 @@ public class GerritClientPatchSetStateless extends GerritClientPatchSet
                   change.getProjectName(),
                   change.getBranchNameKey().shortName(),
                   change.getChangeKey().get())
-              .current()
-              .files(revisionBase);
+              .current();
+      // `files(int)` takes a parent number (of merge commits), not a Patch Set: when only the last
+      // Patch Set is reviewed, the previous one has to be passed as the base revision.
+      Map<String, FileInfo> files =
+          revisionBase > 0 ? revision.files(String.valueOf(revisionBase)) : revision.files(0);
       return files.entrySet().stream()
           .filter(
               fileEntry -> {

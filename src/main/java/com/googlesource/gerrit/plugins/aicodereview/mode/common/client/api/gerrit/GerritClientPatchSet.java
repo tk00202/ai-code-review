@@ -18,6 +18,7 @@ import static com.googlesource.gerrit.plugins.aicodereview.utils.FileUtils.match
 import static com.googlesource.gerrit.plugins.aicodereview.utils.GsonUtils.getNoEscapedGson;
 import static java.util.stream.Collectors.toList;
 
+import com.google.gerrit.extensions.api.changes.FileApi;
 import com.google.gerrit.extensions.client.ListChangesOption;
 import com.google.gerrit.extensions.common.ChangeInfo;
 import com.google.gerrit.extensions.common.DiffInfo;
@@ -86,7 +87,7 @@ public class GerritClientPatchSet extends GerritClientAccount {
         if (!isCommitMessage && !matchesExtensionList(filename, enabledFileExtensions)) {
           continue;
         }
-        DiffInfo diff =
+        FileApi file =
             config
                 .getGerritApi()
                 .changes()
@@ -95,8 +96,11 @@ public class GerritClientPatchSet extends GerritClientAccount {
                     change.getBranchNameKey().shortName(),
                     change.getChangeKey().get())
                 .current()
-                .file(filename)
-                .diff(revisionBase);
+                .file(filename);
+        // `diff(int)` takes a parent number (of merge commits), not a Patch Set: the previous Patch
+        // Set has to be passed as the base revision.
+        DiffInfo diff =
+            revisionBase > 0 ? file.diff(String.valueOf(revisionBase)) : file.diff(revisionBase);
         processFileDiff(filename, diff);
       }
     }
