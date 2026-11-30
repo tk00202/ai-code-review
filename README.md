@@ -294,7 +294,8 @@ non bearer token authorization e.g. api-key used for AZUREOpenAI.
   `filterCommentsBelowScore` threshold outlined further) are displayed. Disabling this setting (false) will
   also show positive and neutral comments.
 - `filterCommentsBelowScore`: With `filterNegativeComments` active, review comments with a score at or above this
-  setting's value will not be shown (default is 0).
+  setting's value will not be shown (default is 0). Decimal scores returned by some models (e.g. `-0.2`) are
+  compared as they are; the vote cast with `enabledVoting` is the lowest score, rounded to an integer.
 - `filterRelevantComments`: This setting is enabled by default (true) to display only those review comments considered
   relevant by ChatGPT, which means they have a relevance index at or above the `filterCommentsRelevanceThreshold`
   specified below. Turning off this option (false) allows the display of comments ChatGPT marks as irrelevant.

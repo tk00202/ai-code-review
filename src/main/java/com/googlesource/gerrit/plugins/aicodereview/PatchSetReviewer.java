@@ -56,7 +56,7 @@ public class PatchSetReviewer {
   private GerritCommentRange gerritCommentRange;
   private List<ReviewBatch> reviewBatches;
   private List<GerritComment> commentProperties;
-  private List<Integer> reviewScores;
+  private List<Double> reviewScores;
 
   @Inject
   PatchSetReviewer(
@@ -135,7 +135,7 @@ public class PatchSetReviewer {
     }
     for (AIChatReplyItem replyItem : reviewReply.getReplies()) {
       String reply = replyItem.getReply();
-      Integer score = replyItem.getScore();
+      Double score = replyItem.getScore();
       boolean isNotNegative = isNotNegativeReply(score);
       boolean isIrrelevant = isIrrelevantReply(replyItem);
       boolean isHidden =
@@ -175,13 +175,14 @@ public class PatchSetReviewer {
     if (config.isVotingEnabled()) {
       return reviewScores.isEmpty()
           ? (change.getIsCommentEvent() ? null : 0)
-          : Collections.min(reviewScores);
+          // The vote is an integer: the lowest score is rounded
+          : Integer.valueOf((int) Math.round(Collections.min(reviewScores)));
     } else {
       return null;
     }
   }
 
-  private boolean isNotNegativeReply(Integer score) {
+  private boolean isNotNegativeReply(Double score) {
     return score != null
         && config.getFilterNegativeComments()
         && score >= config.getFilterCommentsBelowScore();

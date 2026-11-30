@@ -77,7 +77,7 @@ public class Configuration {
   private static final int DEFAULT_MAX_REVIEW_FILE_SIZE = 10000;
   private static final boolean DEFAULT_ENABLED_VOTING = false;
   private static final boolean DEFAULT_FILTER_NEGATIVE_COMMENTS = true;
-  private static final int DEFAULT_FILTER_COMMENTS_BELOW_SCORE = 0;
+  private static final double DEFAULT_FILTER_COMMENTS_BELOW_SCORE = 0;
   private static final boolean DEFAULT_FILTER_RELEVANT_COMMENTS = true;
   private static final double DEFAULT_FILTER_COMMENTS_RELEVANCE_THRESHOLD = 0.6;
   private static final int DEFAULT_VOTING_MIN_SCORE = -1;
@@ -467,8 +467,8 @@ public class Configuration {
     return getBoolean(KEY_FILTER_NEGATIVE_COMMENTS, DEFAULT_FILTER_NEGATIVE_COMMENTS);
   }
 
-  public int getFilterCommentsBelowScore() {
-    return getInt(KEY_FILTER_COMMENTS_BELOW_SCORE, DEFAULT_FILTER_COMMENTS_BELOW_SCORE);
+  public double getFilterCommentsBelowScore() {
+    return getDouble(KEY_FILTER_COMMENTS_BELOW_SCORE, DEFAULT_FILTER_COMMENTS_BELOW_SCORE);
   }
 
   public boolean getFilterRelevantComments() {

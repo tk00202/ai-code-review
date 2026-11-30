@@ -21,7 +21,8 @@ import lombok.EqualsAndHashCode;
 @Data
 public class AIChatReplyItem extends AIChatDialogueItem {
   private String reply;
-  private Integer score;
+  // Some models return decimals (e.g. -0.2) although an integer is requested
+  private Double score;
   private Double relevance;
   private boolean repeated;
   private boolean conflicting;
