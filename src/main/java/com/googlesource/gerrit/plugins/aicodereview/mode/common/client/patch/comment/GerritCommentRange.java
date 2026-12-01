@@ -35,7 +35,7 @@ public class GerritCommentRange {
   public Optional<GerritCodeRange> getGerritCommentRange(AIChatReplyItem replyItem) {
     Optional<GerritCodeRange> gerritCommentRange = Optional.empty();
     String filename = replyItem.getFilename();
-    if (filename == null || filename.equals("/COMMIT_MSG")) {
+    if (filename == null) {
       return gerritCommentRange;
     }
     if (replyItem.getCodeSnippet() == null) {

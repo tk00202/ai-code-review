@@ -25,6 +25,7 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
@@ -88,15 +89,23 @@ public class FileDiffProcessed {
     } while (gerritPatchSetFileDiff.toString().contains(randomPlaceholder));
   }
 
-  private void filterCommitMessageContent(List<String> fieldValue) {
-    fieldValue.removeIf(
-        s ->
-            s.isEmpty()
-                || Settings.COMMIT_MESSAGE_FILTER_OUT_PREFIXES.values().stream()
-                    .anyMatch(s::startsWith));
+  private List<String> filterCommitMessageContent(List<String> fieldValue) {
+    return fieldValue.stream()
+        .filter(
+            s ->
+                !s.isEmpty()
+                    && Settings.COMMIT_MESSAGE_FILTER_OUT_PREFIXES.values().stream()
+                        .noneMatch(s::startsWith))
+        .collect(Collectors.toList());
   }
 
-  private void updateCodeEntities(Field diffField, List<String> diffLines)
+  /**
+   * @param diffLines the lines of the diff as returned by Gerrit: they are used to find the
+   *     commented code and its line numbers, which must be the ones of the file in Gerrit
+   * @param reviewLines the lines to be reviewed by the AI: for the commit message, the header
+   *     (Parent, Author...) and the empty lines are left out
+   */
+  private void updateCodeEntities(Field diffField, List<String> diffLines, List<String> reviewLines)
       throws IllegalAccessException {
     String diffType = diffField.getName();
     String content = joinWithNewLine(diffLines);
@@ -127,7 +136,7 @@ public class FileDiffProcessed {
     if (config.getGptFullFileReview() || !diffType.equals("ab")) {
       // Store the new field's value in the diff content for the Patch Set review
       // `reviewDiffContentItem`
-      diffField.set(reviewDiffContentItem, content);
+      diffField.set(reviewDiffContentItem, joinWithNewLine(reviewLines));
     }
   }
 
@@ -140,12 +149,11 @@ public class FileDiffProcessed {
       if (diffLines == null) {
         return;
       }
-      if (isCommitMessage) {
-        filterCommitMessageContent(diffLines);
-      }
+      List<String> reviewLines =
+          isCommitMessage ? filterCommitMessageContent(diffLines) : diffLines;
       // Get the corresponding `a`, `b` or `ab` field from the DiffContent class
       Field diffField = DiffContent.class.getDeclaredField(patchSetDiffField.getName());
-      updateCodeEntities(diffField, diffLines);
+      updateCodeEntities(diffField, diffLines, reviewLines);
 
     } catch (IllegalAccessException | NoSuchFieldException e) {
       log.error(
