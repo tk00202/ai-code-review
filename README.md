@@ -290,6 +290,10 @@ non bearer token authorization e.g. api-key used for AZUREOpenAI.
   .sh, .vb, .bat".
 - `enabledVoting`: Initially disabled (false). If set to true, allows ChatGPT to cast a vote on each reviewed Patch Set
   by assigning a score.
+  The vote is the lowest score of the comments that are posted, and of the repeated ones even if they are hidden (the
+  issue is still there). The comments hidden by the filters below, as well as the conflicting and the irrelevant ones, are
+  not taken into account. Note that, with `filterNegativeComments` active, positive comments are hidden, so a vote is
+  positive only through `votingNoScoreVote`.
 - `filterNegativeComments`: Activated by default (true), ensuring only negative review comments (scored below the
   `filterCommentsBelowScore` threshold outlined further) are displayed. Disabling this setting (false) will
   also show positive and neutral comments.

@@ -140,7 +140,11 @@ public class PatchSetReviewer {
       boolean isIrrelevant = isIrrelevantReply(replyItem);
       boolean isHidden =
           replyItem.isRepeated() || replyItem.isConflicting() || isIrrelevant || isNotNegative;
-      if (!replyItem.isConflicting() && !isIrrelevant && score != null) {
+      // The vote evaluates the comments that are posted, and the repeated ones even if they are
+      // hidden (the issue is still there). The comments hidden by the other filters, as well as the
+      // conflicting and irrelevant ones, are not taken into account.
+      boolean hiddenByFilters = changeSetData.getReplyFilterEnabled() && isNotNegative;
+      if (!replyItem.isConflicting() && !isIrrelevant && !hiddenByFilters && score != null) {
         log.debug("Score added: {}", score);
         reviewScores.add(score);
       }
