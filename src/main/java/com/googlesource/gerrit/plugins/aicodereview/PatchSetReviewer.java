@@ -172,14 +172,27 @@ public class PatchSetReviewer {
   }
 
   private Integer getReviewScore(GerritChange change) {
-    if (config.isVotingEnabled()) {
-      return reviewScores.isEmpty()
-          ? (change.getIsCommentEvent() ? null : 0)
-          // The vote is an integer: the lowest score is rounded
-          : Integer.valueOf((int) Math.round(Collections.min(reviewScores)));
-    } else {
+    if (!config.isVotingEnabled()) {
       return null;
     }
+    return computeReviewScore(
+        reviewScores,
+        change.getIsCommentEvent(),
+        config.getVotingNoScoreVote(),
+        changeSetData.getVotingMinScore(),
+        changeSetData.getVotingMaxScore());
+  }
+
+  /**
+   * The vote is the lowest score, rounded to an integer. When there is no score to evaluate, the
+   * vote is {@code noScoreVote} (kept within the permitted range), or none for a reply to comments.
+   */
+  static Integer computeReviewScore(
+      List<Double> scores, boolean isCommentEvent, int noScoreVote, int min, int max) {
+    if (scores.isEmpty()) {
+      return isCommentEvent ? null : Math.max(min, Math.min(max, noScoreVote));
+    }
+    return Integer.valueOf((int) Math.round(Collections.min(scores)));
   }
 
   private boolean isNotNegativeReply(Double score) {

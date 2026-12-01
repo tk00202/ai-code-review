@@ -308,6 +308,10 @@ non bearer token authorization e.g. api-key used for AZUREOpenAI.
   inviting further discussion. If activated, it marks ChatGPT's inline comments as resolved.
 - `votingMinScore`: The lowest possible score that can be given to a Patch Set (Default value: -1).
 - `votingMaxScore`: The highest possible score that can be given to a Patch Set (Default value: +1).
+- `votingNoScoreVote`: The vote cast when there is no score left to evaluate the Patch Set, for example when ChatGPT has
+  no comment or all its comments are conflicting or not relevant enough (Default value: 0). Set it to `1` to give a
+  positive vote ("LGTM") in this case. It is kept within `votingMinScore` and `votingMaxScore`, and is not used for the
+  replies to comments, which do not cast a vote.
 - `ignoreResolvedChatGptComments`: Determines if resolved comments from ChatGPT should be disregarded. The default
   setting is true, which means resolved ChatGPT comments are not used for generating new comments or identifying
   duplicate content. If set to false, resolved ChatGPT comments are factored into these processes.

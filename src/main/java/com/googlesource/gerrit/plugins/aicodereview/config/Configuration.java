@@ -82,6 +82,7 @@ public class Configuration {
   private static final double DEFAULT_FILTER_COMMENTS_RELEVANCE_THRESHOLD = 0.6;
   private static final int DEFAULT_VOTING_MIN_SCORE = -1;
   private static final int DEFAULT_VOTING_MAX_SCORE = 1;
+  private static final int DEFAULT_VOTING_NO_SCORE_VOTE = 0;
   private static final boolean DEFAULT_INLINE_COMMENTS_AS_RESOLVED = false;
   private static final boolean DEFAULT_PATCH_SET_COMMENTS_AS_RESOLVED = false;
   private static final boolean DEFAULT_IGNORE_OUTDATED_INLINE_COMMENTS = false;
@@ -98,6 +99,7 @@ public class Configuration {
   public static final String KEY_AI_POSITIVE_SEED_ONLY = "aiUsePositiveSeed";
   public static final String KEY_VOTING_MIN_SCORE = "votingMinScore";
   public static final String KEY_VOTING_MAX_SCORE = "votingMaxScore";
+  public static final String KEY_VOTING_NO_SCORE_VOTE = "votingNoScoreVote";
   public static final String KEY_GERRIT_USERNAME = "gerritUserName";
 
   public static final String KEY_AI_TYPE = "aiType";
@@ -486,6 +488,11 @@ public class Configuration {
 
   public int getVotingMinScore() {
     return getInt(KEY_VOTING_MIN_SCORE, DEFAULT_VOTING_MIN_SCORE);
+  }
+
+  /** Vote cast when no score is left to evaluate the Patch Set (e.g. no relevant comment). */
+  public int getVotingNoScoreVote() {
+    return getInt(KEY_VOTING_NO_SCORE_VOTE, DEFAULT_VOTING_NO_SCORE_VOTE);
   }
 
   public int getVotingMaxScore() {
