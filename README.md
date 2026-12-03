@@ -308,6 +308,13 @@ non bearer token authorization e.g. api-key used for AZUREOpenAI.
 - `aiRelevanceRules`: This option allows customization of the rules ChatGPT uses to determine the relevance of a task.
 - `patchSetCommentsAsResolved`: Initially set to false, this option leaves ChatGPT's Patch Set comments as unresolved,
   inviting further discussion. If activated, it marks ChatGPT's Patch Set comments as resolved.
+- `autoResolveFixedComments`: Initially disabled (false). If set to true, when a Patch Set is reviewed, the unresolved
+  inline comments that ChatGPT posted on an older Patch Set are resolved (with a "Done" reply) if the issue has been
+  fixed. Only the comments whose code has been modified or removed since then are examined: for each of them (up to 20
+  per review), the AI is asked, with the comment and the changes made to the file, whether the issue is fixed, and the
+  comment is resolved only if the answer is "FIXED". Any doubt or failure leaves the comment unresolved. The model of the
+  review is used, and one more request is sent for each examined comment. It does not apply to Patch Set comments nor to
+  the replies to comments.
 - `inlineCommentsAsResolved`: Initially set to false, this option leaves ChatGPT's inline comments as unresolved,
   inviting further discussion. If activated, it marks ChatGPT's inline comments as resolved.
 - `votingMinScore`: The lowest possible score that can be given to a Patch Set (Default value: -1).

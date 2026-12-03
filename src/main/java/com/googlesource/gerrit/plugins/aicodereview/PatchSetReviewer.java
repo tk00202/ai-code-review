@@ -93,9 +93,26 @@ public class PatchSetReviewer {
 
       retrieveReviewBatches(reviewReply, change);
     }
-    clientReviewProvider
-        .get()
-        .setReview(change, reviewBatches, changeSetData, getReviewScore(change));
+    GerritClientReview clientReview = clientReviewProvider.get();
+    clientReview.setReview(change, reviewBatches, changeSetData, getReviewScore(change));
+    if (config.getAutoResolveFixedComments()
+        && !change.getIsCommentEvent()
+        && changeSetData.shouldRequestAICodeReview()) {
+      resolveFixedComments(clientReview, change);
+    }
+  }
+
+  private void resolveFixedComments(GerritClientReview clientReview, GerritChange change) {
+    try {
+      clientReview.resolveFixedComments(
+          change,
+          gerritClient.getClientData(change).getCommentData().getCommentMap().values(),
+          changeSetData.getGptAccountId());
+    } catch (Exception e) {
+      // The review has already been posted: a failure here must not make it fail
+      log.error(
+          "Error while resolving the fixed comments of change {}", change.getFullChangeId(), e);
+    }
   }
 
   private void setCommentBatchMap(ReviewBatch batchMap, Integer batchID) {

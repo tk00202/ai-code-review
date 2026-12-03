@@ -85,6 +85,7 @@ public class Configuration {
   private static final int DEFAULT_VOTING_NO_SCORE_VOTE = 0;
   private static final boolean DEFAULT_INLINE_COMMENTS_AS_RESOLVED = false;
   private static final boolean DEFAULT_PATCH_SET_COMMENTS_AS_RESOLVED = false;
+  private static final boolean DEFAULT_AUTO_RESOLVE_FIXED_COMMENTS = false;
   private static final boolean DEFAULT_IGNORE_OUTDATED_INLINE_COMMENTS = false;
   private static final boolean DEFAULT_IGNORE_RESOLVED_AI_CHAT_COMMENTS = true;
   private static final boolean DEFAULT_ENABLE_MESSAGE_DEBUGGING = false;
@@ -137,6 +138,7 @@ public class Configuration {
       "filterCommentsRelevanceThreshold";
   private static final String KEY_INLINE_COMMENTS_AS_RESOLVED = "inlineCommentsAsResolved";
   private static final String KEY_PATCH_SET_COMMENTS_AS_RESOLVED = "patchSetCommentsAsResolved";
+  private static final String KEY_AUTO_RESOLVE_FIXED_COMMENTS = "autoResolveFixedComments";
   private static final String KEY_IGNORE_OUTDATED_INLINE_COMMENTS = "ignoreOutdatedInlineComments";
   private static final String KEY_IGNORE_RESOLVED_AI_CHAT_COMMENTS =
       "ignoreResolvedChatGptComments";
@@ -497,6 +499,11 @@ public class Configuration {
 
   public int getVotingMaxScore() {
     return getInt(KEY_VOTING_MAX_SCORE, DEFAULT_VOTING_MAX_SCORE);
+  }
+
+  /** Resolve the inline comments of the bot whose code has been modified in a later Patch Set. */
+  public boolean getAutoResolveFixedComments() {
+    return getBoolean(KEY_AUTO_RESOLVE_FIXED_COMMENTS, DEFAULT_AUTO_RESOLVE_FIXED_COMMENTS);
   }
 
   public boolean getInlineCommentsAsResolved() {
