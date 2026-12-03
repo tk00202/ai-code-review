@@ -8,6 +8,7 @@ import com.google.gerrit.extensions.common.DiffInfo;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.client.patch.comment.FixedCommentsFinder;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.api.gerrit.GerritCodeRange;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.api.gerrit.GerritComment;
+import com.googlesource.gerrit.plugins.aicodereview.settings.Settings;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.Test;
@@ -144,5 +145,59 @@ public class FixedCommentsFinderTest {
     assertTrue(FixedCommentsFinder.isCodeChanged(diff, 3, 8));
     assertFalse(FixedCommentsFinder.isCodeChanged(diff, 1, 5));
     assertFalse(FixedCommentsFinder.isCodeChanged(diff, 6, 9));
+  }
+
+  @Test
+  public void threadsResolvedByTheBotAreFound() {
+    GerritComment root = comment("bot", BOT, 1, 5, null, true, "2026-01-01 10:00:00");
+    GerritComment done = comment("done", BOT, 2, 5, "bot", false, "2026-01-02 10:00:00");
+    done.setMessage("Done");
+    done.setTag(Settings.GERRIT_TAG_FIXED);
+
+    List<FixedCommentsFinder.Thread> threads =
+        FixedCommentsFinder.findAutoResolvedThreads(List.of(root, done), BOT, 3);
+    assertEquals(1, threads.size());
+    assertEquals("done", threads.get(0).last().getId());
+
+    // Not yet reviewed after the Patch Set of the resolution
+    assertTrue(FixedCommentsFinder.findAutoResolvedThreads(List.of(root, done), BOT, 2).isEmpty());
+  }
+
+  @Test
+  public void threadsResolvedByAPersonAreNotReopened() {
+    GerritComment root = comment("bot", BOT, 1, 5, null, true, "2026-01-01 10:00:00");
+    GerritComment done = comment("done", USER, 2, 5, "bot", false, "2026-01-02 10:00:00");
+    done.setMessage("Done");
+    assertTrue(FixedCommentsFinder.findAutoResolvedThreads(List.of(root, done), BOT, 3).isEmpty());
+
+    // Resolved at posting time, without any reply
+    GerritComment resolvedRoot = comment("r", BOT, 1, 5, null, false, "2026-01-01 10:00:00");
+    assertTrue(
+        FixedCommentsFinder.findAutoResolvedThreads(List.of(resolvedRoot), BOT, 3).isEmpty());
+  }
+
+  @Test
+  public void aReopenedThreadIsNotAutoResolved() {
+    GerritComment root = comment("bot", BOT, 1, 5, null, true, "2026-01-01 10:00:00");
+    GerritComment done = comment("done", BOT, 2, 5, "bot", false, "2026-01-02 10:00:00");
+    done.setMessage("Done");
+    done.setTag(Settings.GERRIT_TAG_FIXED);
+    GerritComment reopened = comment("re", BOT, 3, 5, "done", true, "2026-01-03 10:00:00");
+    reopened.setMessage(Settings.GERRIT_MESSAGE_REOPENED);
+
+    assertTrue(
+        FixedCommentsFinder.findAutoResolvedThreads(List.of(root, done, reopened), BOT, 4)
+            .isEmpty());
+    assertEquals(
+        1,
+        FixedCommentsFinder.findUnresolvedBotThreads(List.of(root, done, reopened), BOT, 4).size());
+  }
+
+  @Test
+  public void modifiedFileIsDetected() {
+    assertTrue(FixedCommentsFinder.isFileChanged(diff("ab=3", "a=1:b=1")));
+    assertTrue(FixedCommentsFinder.isFileChanged(diff("b=2")));
+    assertFalse(FixedCommentsFinder.isFileChanged(diff("ab=3", 50)));
+    assertFalse(FixedCommentsFinder.isFileChanged(null));
   }
 }

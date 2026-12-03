@@ -101,14 +101,19 @@ public class GerritClientReview extends GerritClientAccount {
   }
 
   /**
-   * Resolves the unresolved inline comments of the bot whose issue has been fixed, by replying
-   * "Done" to them. The comments whose code has been modified (or removed) between the Patch Set of
-   * the comment and the current one are submitted to the AI, which tells whether the issue is
-   * fixed.
+   * Keeps the inline comments of the bot up to date with the code:
    *
-   * @return the number of resolved comments
+   * <ul>
+   *   <li>an unresolved comment whose code has been modified (or removed) since its Patch Set is
+   *       submitted to the AI, which tells whether the issue is fixed: if so, it is resolved by
+   *       replying "Done";
+   *   <li>a comment that the bot resolved that way is submitted to the AI when its file has been
+   *       modified again: if the issue is back, the comment is reopened.
+   * </ul>
+   *
+   * @return the number of comments that have been resolved or reopened
    */
-  public int resolveFixedComments(
+  public int updateFixedComments(
       GerritChange change, Collection<GerritComment> comments, int botAccountId) throws Exception {
     try (ManualRequestContext requestContext = config.openRequestContext()) {
       var changeApi =
@@ -121,85 +126,141 @@ public class GerritClientReview extends GerritClientAccount {
                   change.getChangeKey().get());
       ChangeInfo changeInfo = changeApi.get(ListChangesOption.CURRENT_REVISION);
       int currentPatchSet = changeInfo.revisions.get(changeInfo.currentRevision)._number;
-      Map<String, List<CommentInput>> replies = new HashMap<>();
       Configuration.ChatModel model = config.resolveChatModel(config.getDefaultChatModelId());
       if (model == null) {
         log.warn("No model available to verify the fixed comments");
         return 0;
       }
-      int resolved = 0;
-      int verifications = 0;
+      int[] verifications = {0};
+
+      Map<String, List<CommentInput>> resolutions = new HashMap<>();
       for (FixedCommentsFinder.Thread thread :
           FixedCommentsFinder.findUnresolvedBotThreads(comments, botAccountId, currentPatchSet)) {
-        GerritComment root = thread.root();
-        DiffInfo diff;
-        try {
-          diff =
-              changeApi
-                  .current()
-                  .file(root.getFilename())
-                  .diff(String.valueOf(root.getOneBasedPatchSet()));
-        } catch (Exception e) {
-          log.info("Could not compare the comment {} with the current Patch Set", root.getId(), e);
+        DiffInfo diff = getDiff(changeApi, thread.root(), thread.root().getOneBasedPatchSet());
+        if (diff == null
+            || !FixedCommentsFinder.isCodeChanged(diff, thread.startLine(), thread.endLine())) {
           continue;
         }
-        if (!FixedCommentsFinder.isCodeChanged(diff, thread.startLine(), thread.endLine())) {
-          continue;
-        }
-        if (verifications >= MAX_FIX_VERIFICATIONS) {
-          log.info("Too many comments to verify: the others are left unresolved");
+        if (!hasVerificationLeft(verifications)) {
           break;
         }
-        verifications++;
-        if (!isFixed(model, thread, diff)) {
+        if (isAnswer(model, thread, FixedCommentVerifier.buildUserPrompt(diff, thread), true)) {
+          addReply(resolutions, thread, Settings.GERRIT_DEFAULT_MESSAGE_DONE, false);
+        }
+      }
+
+      Map<String, List<CommentInput>> reopenings = new HashMap<>();
+      for (FixedCommentsFinder.Thread thread :
+          FixedCommentsFinder.findAutoResolvedThreads(comments, botAccountId, currentPatchSet)) {
+        DiffInfo diff = getDiff(changeApi, thread.root(), thread.last().getOneBasedPatchSet());
+        if (diff == null || !FixedCommentsFinder.isFileChanged(diff)) {
           continue;
         }
-        CommentInput reply = new CommentInput();
-        reply.message = Settings.GERRIT_DEFAULT_MESSAGE_DONE;
-        reply.unresolved = false;
-        reply.inReplyTo = thread.last().getId();
-        reply.line = root.getLine();
-        Optional.ofNullable(root.getRange())
-            .ifPresent(
-                r -> {
-                  Comment.Range range = new Comment.Range();
-                  range.startLine = r.startLine;
-                  range.startCharacter = r.startCharacter;
-                  range.endLine = r.endLine;
-                  range.endCharacter = r.endCharacter;
-                  reply.range = range;
-                });
-        replies.computeIfAbsent(root.getFilename(), k -> new ArrayList<>()).add(reply);
-        resolved++;
-      }
-      if (resolved > 0) {
-        ReviewInput reviewInput = ReviewInput.create();
-        reviewInput.comments = replies;
-        reviewInput.notify = NotifyHandling.NONE;
-        ReviewResult result = changeApi.current().review(reviewInput);
-        if (!Strings.isNullOrEmpty(result.error)) {
-          log.error("Resolving the fixed comments failed: {}", result.error);
-          return 0;
+        if (!hasVerificationLeft(verifications)) {
+          break;
         }
-        log.info("Resolved {} comment(s) whose code has been modified", resolved);
+        if (isAnswer(
+            model, thread, FixedCommentVerifier.buildReopenUserPrompt(diff, thread), false)) {
+          addReply(reopenings, thread, Settings.GERRIT_MESSAGE_REOPENED, true);
+        }
       }
-      return resolved;
+
+      return postReplies(changeApi, resolutions, Settings.GERRIT_TAG_FIXED, "resolved")
+          + postReplies(changeApi, reopenings, null, "reopened");
     }
   }
 
-  /** Asks the AI whether the changes fix the issue of the comment. Any doubt or failure: no. */
-  private boolean isFixed(
-      Configuration.ChatModel model, FixedCommentsFinder.Thread thread, DiffInfo diff) {
+  private static DiffInfo getDiff(
+      com.google.gerrit.extensions.api.changes.ChangeApi changeApi,
+      GerritComment root,
+      int basePatchSet) {
+    try {
+      return changeApi.current().file(root.getFilename()).diff(String.valueOf(basePatchSet));
+    } catch (Exception e) {
+      log.info("Could not compare the comment {} with the current Patch Set", root.getId(), e);
+      return null;
+    }
+  }
+
+  private static boolean hasVerificationLeft(int[] verifications) {
+    if (verifications[0] >= MAX_FIX_VERIFICATIONS) {
+      log.info("Too many comments to verify: the others are left as they are");
+      return false;
+    }
+    verifications[0]++;
+    return true;
+  }
+
+  private static void addReply(
+      Map<String, List<CommentInput>> replies,
+      FixedCommentsFinder.Thread thread,
+      String message,
+      boolean unresolved) {
+    GerritComment root = thread.root();
+    CommentInput reply = new CommentInput();
+    reply.message = message;
+    reply.unresolved = unresolved;
+    reply.inReplyTo = thread.last().getId();
+    reply.line = root.getLine();
+    Optional.ofNullable(root.getRange())
+        .ifPresent(
+            r -> {
+              Comment.Range range = new Comment.Range();
+              range.startLine = r.startLine;
+              range.startCharacter = r.startCharacter;
+              range.endLine = r.endLine;
+              range.endCharacter = r.endCharacter;
+              reply.range = range;
+            });
+    replies.computeIfAbsent(root.getFilename(), k -> new ArrayList<>()).add(reply);
+  }
+
+  private int postReplies(
+      com.google.gerrit.extensions.api.changes.ChangeApi changeApi,
+      Map<String, List<CommentInput>> replies,
+      String tag,
+      String action)
+      throws Exception {
+    int count = replies.values().stream().mapToInt(List::size).sum();
+    if (count == 0) {
+      return 0;
+    }
+    ReviewInput reviewInput = ReviewInput.create();
+    reviewInput.comments = replies;
+    reviewInput.tag = tag;
+    reviewInput.notify = NotifyHandling.NONE;
+    ReviewResult result = changeApi.current().review(reviewInput);
+    if (!Strings.isNullOrEmpty(result.error)) {
+      log.error("Posting the comments to be {} failed: {}", action, result.error);
+      return 0;
+    }
+    log.info("{} comment(s) {}", count, action);
+    return count;
+  }
+
+  /**
+   * Asks the AI about the comment of the thread. Any doubt or failure: no.
+   *
+   * @param fixed true to ask whether the issue is fixed, false to ask whether it is back
+   */
+  private boolean isAnswer(
+      Configuration.ChatModel model,
+      FixedCommentsFinder.Thread thread,
+      String userPrompt,
+      boolean fixed) {
     try {
       String answer =
           AIPlainChat.ask(
               model.provider(),
               model.model(),
-              FixedCommentVerifier.SYSTEM_PROMPT,
-              FixedCommentVerifier.buildUserPrompt(
-                  thread.root(), thread.startLine(), thread.endLine(), diff));
-      log.debug("Fix verification of comment {}: {}", thread.root().getId(), answer);
-      return FixedCommentVerifier.isFixedAnswer(answer);
+              fixed
+                  ? FixedCommentVerifier.SYSTEM_PROMPT
+                  : FixedCommentVerifier.REOPEN_SYSTEM_PROMPT,
+              userPrompt);
+      log.debug("Verification of comment {}: {}", thread.root().getId(), answer);
+      return fixed
+          ? FixedCommentVerifier.isFixedAnswer(answer)
+          : FixedCommentVerifier.isReopenAnswer(answer);
     } catch (Exception e) {
       log.warn("Could not verify the comment {}", thread.root().getId(), e);
       return false;

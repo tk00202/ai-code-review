@@ -104,7 +104,7 @@ public class PatchSetReviewer {
 
   private void resolveFixedComments(GerritClientReview clientReview, GerritChange change) {
     try {
-      clientReview.resolveFixedComments(
+      clientReview.updateFixedComments(
           change,
           gerritClient.getClientData(change).getCommentData().getCommentMap().values(),
           changeSetData.getGptAccountId());

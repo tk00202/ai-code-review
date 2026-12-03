@@ -26,7 +26,16 @@ public class FixedCommentVerifier {
           + " comment. Answer with exactly one word: FIXED if the issue is fixed, NOT_FIXED"
           + " otherwise (also when the changes are unrelated to the issue or you are not sure).";
 
+  public static final String REOPEN_SYSTEM_PROMPT =
+      "You are a code review assistant. A review comment was resolved because the issue it points"
+          + " out had been fixed. The file has been modified again since. Decide whether the new"
+          + " changes bring the issue back. Answer with exactly one word: REOPEN if the issue is"
+          + " present again, KEEP otherwise (also when the changes are unrelated to the issue or you"
+          + " are not sure).";
+
   private static final int MAX_DIFF_CHARS = 30_000;
+  private static final Pattern REOPEN_ANSWER =
+      Pattern.compile("^\\W*REOPEN\\b", Pattern.CASE_INSENSITIVE);
   private static final Pattern FIXED_ANSWER =
       Pattern.compile("^\\W*FIXED\\b", Pattern.CASE_INSENSITIVE);
 
@@ -46,6 +55,33 @@ public class FixedCommentVerifier {
         + " added):\n"
         + formatDiff(diff)
         + "\n\nAre the changes fixing the issue? Answer FIXED or NOT_FIXED.";
+  }
+
+  public static String buildUserPrompt(DiffInfo diff, FixedCommentsFinder.Thread thread) {
+    return buildUserPrompt(thread.root(), thread.startLine(), thread.endLine(), diff);
+  }
+
+  public static String buildReopenUserPrompt(DiffInfo diff, FixedCommentsFinder.Thread thread) {
+    GerritComment root = thread.root();
+    return "File: "
+        + root.getFilename()
+        + "\n\nReview comment (resolved, it was on the lines "
+        + thread.startLine()
+        + "-"
+        + thread.endLine()
+        + " of an earlier version of the file):\n"
+        + root.getMessage()
+        + "\n\nChanges made after the comment was resolved (old line number, then the line; '-'"
+        + " removed, '+' added):\n"
+        + formatDiff(diff)
+        + "\n\nDo the changes bring the issue back? Answer REOPEN or KEEP.";
+  }
+
+  /**
+   * The answer must start with REOPEN: anything else is a doubt, and the comment stays resolved.
+   */
+  public static boolean isReopenAnswer(String answer) {
+    return answer != null && REOPEN_ANSWER.matcher(answer.trim()).find();
   }
 
   /** The answer must start with FIXED: anything else (NOT_FIXED, doubts, other text) is not. */

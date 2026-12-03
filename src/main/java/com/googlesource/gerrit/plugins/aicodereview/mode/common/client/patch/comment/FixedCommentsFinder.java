@@ -16,6 +16,7 @@ package com.googlesource.gerrit.plugins.aicodereview.mode.common.client.patch.co
 
 import com.google.gerrit.extensions.common.DiffInfo;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.api.gerrit.GerritComment;
+import com.googlesource.gerrit.plugins.aicodereview.settings.Settings;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -48,6 +49,18 @@ public class FixedCommentsFinder {
    */
   public static List<Thread> findUnresolvedBotThreads(
       Collection<GerritComment> comments, int botAccountId, int currentPatchSet) {
+    return findBotThreads(comments, botAccountId, currentPatchSet, true);
+  }
+
+  /**
+   * The threads started by the bot with an inline comment on a Patch Set older than {@code
+   * currentPatchSet}, either only the unresolved ones or all of them.
+   */
+  private static List<Thread> findBotThreads(
+      Collection<GerritComment> comments,
+      int botAccountId,
+      int currentPatchSet,
+      boolean onlyUnresolved) {
     Map<String, GerritComment> byId = new HashMap<>();
     comments.forEach(comment -> byId.put(comment.getId(), comment));
 
@@ -72,11 +85,47 @@ public class FixedCommentsFinder {
           && root.getInReplyTo() == null
           && root.getOneBasedPatchSet() < currentPatchSet
           && (root.getLine() != null || root.getRange() != null)
-          && Boolean.TRUE.equals(last.getUnresolved())) {
+          && (!onlyUnresolved || Boolean.TRUE.equals(last.getUnresolved()))) {
         threads.add(new Thread(root, last));
       }
     }
     return threads;
+  }
+
+  /**
+   * @return the threads started by the bot with an inline comment, whose last comment is a reply of
+   *     the bot that resolved it because the issue had been fixed (see {@link
+   *     Settings#GERRIT_TAG_FIXED}), posted on a Patch Set older than {@code currentPatchSet}
+   */
+  public static List<Thread> findAutoResolvedThreads(
+      Collection<GerritComment> comments, int botAccountId, int currentPatchSet) {
+    List<Thread> threads = new ArrayList<>();
+    for (Thread thread : findBotThreads(comments, botAccountId, currentPatchSet, false)) {
+      GerritComment last = thread.last();
+      if (last != thread.root()
+          && last.getAuthor() != null
+          && last.getAuthor().getAccountId() == botAccountId
+          && last.isResolved()
+          && last.getOneBasedPatchSet() < currentPatchSet
+          && (Settings.GERRIT_TAG_FIXED.equals(last.getTag())
+              || Settings.GERRIT_DEFAULT_MESSAGE_DONE.equals(last.getMessage()))) {
+        threads.add(thread);
+      }
+    }
+    return threads;
+  }
+
+  /**
+   * @return true if the diff contains any modified, removed or added line
+   */
+  public static boolean isFileChanged(DiffInfo diff) {
+    if (diff == null || diff.content == null) {
+      return false;
+    }
+    return diff.content.stream()
+        .anyMatch(
+            entry ->
+                (entry.a != null && !entry.a.isEmpty()) || (entry.b != null && !entry.b.isEmpty()));
   }
 
   /**

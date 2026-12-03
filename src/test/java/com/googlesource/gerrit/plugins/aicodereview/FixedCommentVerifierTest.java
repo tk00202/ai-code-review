@@ -46,4 +46,14 @@ public class FixedCommentVerifierTest {
     assertTrue(prompt.contains("    3 -     return x.value"));
     assertTrue(prompt.contains("      +     return x.value if x else None"));
   }
+
+  @Test
+  public void onlyAnAnswerStartingWithReopenReopens() {
+    assertTrue(FixedCommentVerifier.isReopenAnswer("REOPEN"));
+    assertTrue(FixedCommentVerifier.isReopenAnswer(" reopen\n"));
+    assertFalse(FixedCommentVerifier.isReopenAnswer("KEEP"));
+    assertFalse(FixedCommentVerifier.isReopenAnswer("Do not reopen"));
+    assertFalse(FixedCommentVerifier.isReopenAnswer("REOPENED?"));
+    assertFalse(FixedCommentVerifier.isReopenAnswer(null));
+  }
 }
