@@ -25,8 +25,8 @@ Gerrit.install(plugin => {
     {
       id: 'review-last',
       display_text: 'Review the last patch set',
-      subtext: '/review_last',
-      hover_text: 'Review only the last patch set (/review_last)',
+      subtext: '/review_last (no vote)',
+      hover_text: 'Review only the last patch set (/review_last). No vote is cast.',
       initial_user_prompt: '/review_last',
     },
   ].map(action => ({

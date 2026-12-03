@@ -193,7 +193,7 @@ public class PatchSetReviewer {
   }
 
   private Integer getReviewScore(GerritChange change) {
-    if (!config.isVotingEnabled()) {
+    if (!isVoteCast(config.isVotingEnabled(), changeSetData.getForcedReviewLastPatchSet())) {
       return null;
     }
     return computeReviewScore(
@@ -202,6 +202,11 @@ public class PatchSetReviewer {
         config.getVotingNoScoreVote(),
         changeSetData.getVotingMinScore(),
         changeSetData.getVotingMaxScore());
+  }
+
+  /** The review of the last Patch Set only (`/review_last`) never casts a vote. */
+  static boolean isVoteCast(boolean votingEnabled, boolean lastPatchSetOnly) {
+    return votingEnabled && !lastPatchSetOnly;
   }
 
   /**

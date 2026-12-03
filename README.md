@@ -386,12 +386,13 @@ commands outlined in this section.
 #### Commands from the Review Agent chat panel
 
 The commands `/review`, `/review_last` (with the `--filter` and `--debug` options) and `/directive <DIRECTIVE_CONTENT>`
-can be typed in the Gerrit Review Agent chat panel (a leading `@<gerritUserName>` is accepted too). The model selected in
-the panel is passed to `/review` and `/review_last` as `--model=`, so that the review uses it; the splash page also offers "Review this change" and "Review the
-last patch set" cards. The plugin posts the command as a Patch Set comment addressed to the ChatGPT Gerrit user, on
-behalf of the user of the panel, exactly as if it had been typed in the reply box: the comment is visible on the change,
-and the review is then handled as described above, its result being posted as comments of the change (not in the panel).
-Any other text typed in the panel is a question for the AI (see `aiChatSystemPrompt`).
+can be typed in the Gerrit Review Agent chat panel (a leading `@<gerritUserName>` is accepted too); the splash page also
+offers "Review this change" and "Review the last patch set" cards. The model selected in the panel is passed to `/review`
+and `/review_last` as `--model=`, so that the review uses it. As with the comments, `/review_last` does not cast a vote.
+The plugin posts the command as a Patch Set comment addressed to the ChatGPT Gerrit user, on behalf of the user of the
+panel, exactly as if it had been typed in the reply box: the comment is visible on the change, and the review is then
+handled as described above, its result being posted as comments of the change (not in the panel). Any other text typed in
+the panel is a question for the AI (see `aiChatSystemPrompt`).
 
 ### Directives
 
