@@ -113,6 +113,7 @@ public class Configuration {
   public static final String KEY_AI_CHAT_SYSTEM_PROMPT = "aiChatSystemPrompt";
   public static final String KEY_AI_PROVIDER = "aiProvider";
   public static final String KEY_AI_PROVIDERS = "aiProviders";
+  public static final String KEY_EMPTY_REVIEW_MESSAGE = "aiEmptyReviewMessage";
   public static final String KEY_STREAM_OUTPUT = "aiStreamOutput";
   private static final String KEY_AI_MODE = "aiMode";
   private static final String KEY_REVIEW_COMMIT_MESSAGES = "aiReviewCommitMessages";

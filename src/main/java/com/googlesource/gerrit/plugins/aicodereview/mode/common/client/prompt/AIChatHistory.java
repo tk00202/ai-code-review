@@ -51,8 +51,8 @@ public class AIChatHistory extends AIChatComment {
       Localizer localizer) {
     super(config, changeSetData, localizer);
     CommentData commentData = gerritClientData.getCommentData();
-    messagesExcludedFromHistory =
-        Set.of(Settings.GERRIT_DEFAULT_MESSAGE_DONE, localizer.getText("message.empty.review"));
+    messagesExcludedFromHistory = new HashSet<>(localizer.getEmptyReviewMessages());
+    messagesExcludedFromHistory.add(Settings.GERRIT_DEFAULT_MESSAGE_DONE);
     commentMap = commentData.getCommentMap();
     patchSetCommentMap = commentData.getPatchSetCommentMap();
     patchSetComments = retrievePatchSetComments(gerritClientData);

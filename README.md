@@ -246,6 +246,10 @@ Only the listed models are accepted by the chat endpoint.
 "You are a helpful code review assistant inside Gerrit. Answer the user's question about the change below. Be
 concise and concrete.". To get the answers in another language, add it to the prompt, e.g.
 `aiChatSystemPrompt = "You are a helpful code review assistant inside Gerrit. Answer in Japanese."`.
+- `aiEmptyReviewMessage`: The message posted, after "SYSTEM MESSAGE:", when a review has nothing to show (no comment,
+  or all of them filtered out). Default: `No comments for this Change Set`. The message is never part of the
+  history sent to the AI, as well as the default one and the one of the previous versions
+  (`No update to show for this Change Set`).
 - `aiDomain`: The default if not specified is the ChatGPT domain `https://api.openai.com`.
 This correlates with the `aiType` field which defaults to CHATGPT if not specified.
 - `aiSystemPrompt`: You can modify the default system prompt ("Act as a PatchSet Reviewer") to your preferred prompt.

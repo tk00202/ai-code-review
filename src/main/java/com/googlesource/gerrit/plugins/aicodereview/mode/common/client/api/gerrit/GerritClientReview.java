@@ -216,7 +216,7 @@ public class GerritClientReview extends GerritClientAccount {
       List<ReviewBatch> reviewBatches, ChangeSetData changeSetData, Integer reviewScore) {
     ReviewInput reviewInput = ReviewInput.create();
     Map<String, List<CommentInput>> comments = new HashMap<>();
-    String systemMessage = localizer.getText("message.empty.review");
+    String systemMessage = localizer.getEmptyReviewMessage();
     if (changeSetData.getReviewSystemMessage() != null) {
       systemMessage = changeSetData.getReviewSystemMessage();
     } else if (!changeSetData.shouldHideAICodeReview()) {
