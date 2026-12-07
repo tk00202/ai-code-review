@@ -31,6 +31,9 @@ import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.api.openai
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.api.openai.AIChatResponseContent;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.data.ChangeSetData;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.review.ReviewBatch;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.http.HttpTimeoutException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -88,7 +91,13 @@ public class PatchSetReviewer {
     ChangeSetDataHandler.update(config, change, gerritClient, changeSetData, localizer);
 
     if (changeSetData.shouldRequestAICodeReview()) {
-      AIChatResponseContent reviewReply = getReviewReply(change, patchSet);
+      AIChatResponseContent reviewReply;
+      try {
+        reviewReply = getReviewReply(change, patchSet);
+      } catch (Exception e) {
+        reportRequestFailure(change, e);
+        throw e;
+      }
       log.debug("AIChat response: {}", reviewReply);
 
       retrieveReviewBatches(reviewReply, change);
@@ -100,6 +109,38 @@ public class PatchSetReviewer {
         && changeSetData.shouldRequestAICodeReview()) {
       resolveFixedComments(clientReview, change);
     }
+  }
+
+  /**
+   * When the review has been requested with a command, tells in the Change that the AI request has
+   * failed: otherwise nothing would be posted at all.
+   */
+  private void reportRequestFailure(GerritChange change, Exception failure) {
+    if (!changeSetData.getForcedReview()) {
+      return;
+    }
+    try {
+      changeSetData.setReviewSystemMessage(localizer.getText(getFailureMessageKey(failure)));
+      clientReviewProvider.get().setReview(change, new ArrayList<>(), changeSetData, null);
+    } catch (Exception e) {
+      log.error(
+          "Could not report the failure of the AI request on {}", change.getFullChangeId(), e);
+    }
+  }
+
+  /** The message to post: a timeout (or no connection) is told apart from the other failures. */
+  static String getFailureMessageKey(Throwable failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof HttpTimeoutException
+          || cause instanceof SocketTimeoutException
+          || cause instanceof ConnectException) {
+        return "message.ai.request.timeout";
+      }
+      if (cause.getCause() == cause) {
+        break;
+      }
+    }
+    return "message.ai.request.failed";
   }
 
   private void resolveFixedComments(GerritClientReview clientReview, GerritChange change) {

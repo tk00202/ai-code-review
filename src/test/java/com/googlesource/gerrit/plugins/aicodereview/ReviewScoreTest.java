@@ -39,4 +39,24 @@ public class ReviewScoreTest {
     assertFalse(PatchSetReviewer.isVoteCast(true, true));
     assertFalse(PatchSetReviewer.isVoteCast(false, false));
   }
+
+  @Test
+  public void timeoutsAreToldApartFromOtherFailures() {
+    assertEquals(
+        "message.ai.request.timeout",
+        PatchSetReviewer.getFailureMessageKey(new java.net.http.HttpTimeoutException("x")));
+    assertEquals(
+        "message.ai.request.timeout",
+        PatchSetReviewer.getFailureMessageKey(
+            new RuntimeException(new java.net.http.HttpConnectTimeoutException("x"))));
+    assertEquals(
+        "message.ai.request.timeout",
+        PatchSetReviewer.getFailureMessageKey(
+            new java.util.concurrent.ExecutionException(new java.net.ConnectException("x"))));
+    assertEquals(
+        "message.ai.request.failed",
+        PatchSetReviewer.getFailureMessageKey(new java.io.IOException("HTTP 401")));
+    assertEquals(
+        "message.ai.request.failed", PatchSetReviewer.getFailureMessageKey(new RuntimeException()));
+  }
 }

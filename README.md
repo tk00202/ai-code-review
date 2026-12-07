@@ -369,6 +369,11 @@ commands outlined in this section.
 - `/review_last`: when used in a comment directed at ChatGPT on any Change Set, triggers a review of the last Patch Set
   of the Change Set. Unlike `/review`, this command does not result in casting or updating votes.
 
+If the request to the AI server fails (after the retries), nothing can be reviewed: for a review requested with one of
+these two commands, a comment `SYSTEM MESSAGE: The AI server did not respond` (or `The request to the AI server failed`
+for the other errors) is posted on the Change, with no vote. The details are in the Gerrit log. The reviews started
+automatically do not post it.
+
 #### Command Options
 
 - `--filter=[true/false]`: Controls the filtering of duplicate, conflicting and irrelevant comments, defaulting to

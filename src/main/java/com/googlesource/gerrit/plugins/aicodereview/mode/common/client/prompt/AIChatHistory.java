@@ -54,6 +54,8 @@ public class AIChatHistory extends AIChatComment {
     messagesExcludedFromHistory = new HashSet<>(localizer.getEmptyReviewMessages());
     messagesExcludedFromHistory.add(Settings.GERRIT_DEFAULT_MESSAGE_DONE);
     messagesExcludedFromHistory.add(Settings.GERRIT_MESSAGE_REOPENED);
+    messagesExcludedFromHistory.add(localizer.getText("message.ai.request.timeout"));
+    messagesExcludedFromHistory.add(localizer.getText("message.ai.request.failed"));
     commentMap = commentData.getCommentMap();
     patchSetCommentMap = commentData.getPatchSetCommentMap();
     patchSetComments = retrievePatchSetComments(gerritClientData);
