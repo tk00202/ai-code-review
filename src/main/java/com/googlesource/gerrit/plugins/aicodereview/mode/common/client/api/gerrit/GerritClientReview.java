@@ -53,7 +53,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public class GerritClientReview extends GerritClientAccount {
-  private static final int MAX_FIX_VERIFICATIONS = 20;
+  private static final int MAX_FIX_VERIFICATIONS = 30;
 
   private final PluginDataHandlerProvider pluginDataHandlerProvider;
   private final Localizer localizer;

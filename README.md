@@ -319,7 +319,7 @@ non bearer token authorization e.g. api-key used for AZUREOpenAI.
   if the answer is "FIXED". Conversely, a comment resolved this way is examined again when its file is modified in a
   later Patch Set: if the AI answers "REOPEN" (the changes bring the issue back), the comment is reopened with a
   "Reopened: the issue seems to be back" reply. The comments resolved by a person, or posted as resolved, are never
-  reopened. Any doubt or failure leaves the comment as it is. At most 20 comments are examined per review; the model of
+  reopened. Any doubt or failure leaves the comment as it is. At most 30 comments are examined per review; the model of
   the review is used, and one more request is sent for each examined comment. It does not apply to Patch Set comments
   nor to the replies to comments.
 - `inlineCommentsAsResolved`: Initially set to false, this option leaves ChatGPT's inline comments as unresolved,
