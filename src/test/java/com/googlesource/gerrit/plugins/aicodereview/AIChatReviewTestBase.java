@@ -92,7 +92,6 @@ public class AIChatReviewTestBase extends AIChatTestBase {
   protected static final String GERRIT_USER_GROUP = "Test";
   protected static final String AI_TOKEN = "tk-test";
   protected static final String GPT_DOMAIN = "http://localhost:9527";
-  protected static final boolean GPT_STREAM_OUTPUT = true;
   protected static final long TEST_TIMESTAMP = 1699270812;
   private static final int GPT_USER_ACCOUNT_ID = 1000000;
 

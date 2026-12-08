@@ -19,14 +19,9 @@ import static com.googlesource.gerrit.plugins.aicodereview.utils.GsonUtils.getGs
 import com.googlesource.gerrit.plugins.aicodereview.config.Configuration;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.client.ClientBase;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.api.openai.AIChatResponseContent;
-import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.api.openai.AIChatResponseMessage;
-import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.api.openai.AIChatResponseStreamed;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.api.openai.AIChatResponseUnstreamed;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.api.openai.AIChatToolCall;
-import java.io.BufferedReader;
-import java.io.StringReader;
 import java.util.List;
-import java.util.Optional;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -41,21 +36,10 @@ public abstract class AIChatClient extends ClientBase {
 
   protected AIChatResponseContent extractContent(Configuration config, String body)
       throws Exception {
-    if (config.getAIStreamOutput() && !isCommentEvent) {
-      StringBuilder finalContent = new StringBuilder();
-      try (BufferedReader reader = new BufferedReader(new StringReader(body))) {
-        String line;
-        while ((line = reader.readLine()) != null) {
-          extractContentFromLine(line).ifPresent(finalContent::append);
-        }
-      }
-      return convertResponseContentFromJson(finalContent.toString());
-    } else {
-      AIChatResponseUnstreamed AIChatResponseUnstreamed =
-          getGson().fromJson(body, AIChatResponseUnstreamed.class);
-      return getResponseContent(
-          AIChatResponseUnstreamed.getChoices().get(0).getMessage().getToolCalls());
-    }
+    AIChatResponseUnstreamed AIChatResponseUnstreamed =
+        getGson().fromJson(body, AIChatResponseUnstreamed.class);
+    return getResponseContent(
+        AIChatResponseUnstreamed.getChoices().get(0).getMessage().getToolCalls());
   }
 
   protected boolean validateResponse(
@@ -81,22 +65,6 @@ public abstract class AIChatClient extends ClientBase {
     } else {
       return getArgumentAsResponse(toolCalls, 0);
     }
-  }
-
-  protected Optional<String> extractContentFromLine(String line) {
-    String dataPrefix = "data: {\"id\"";
-
-    if (!line.startsWith(dataPrefix)) {
-      return Optional.empty();
-    }
-    AIChatResponseStreamed AIChatResponseStreamed =
-        getGson().fromJson(line.substring("data: ".length()), AIChatResponseStreamed.class);
-    AIChatResponseMessage delta = AIChatResponseStreamed.getChoices().get(0).getDelta();
-    if (delta == null || delta.getToolCalls() == null) {
-      return Optional.empty();
-    }
-    String content = getArgumentAsString(delta.getToolCalls(), 0);
-    return Optional.ofNullable(content);
   }
 
   private AIChatResponseContent convertResponseContentFromJson(String content) {

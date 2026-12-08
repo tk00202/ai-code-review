@@ -265,9 +265,10 @@ This correlates with the `aiType` field which defaults to CHATGPT if not specifi
 - `gptFullFileReview`: Enabled by default. Activating this option sends both unchanged lines and changes to ChatGPT for
   review, offering additional context information. Deactivating it (set to false) results in only the changed lines
   being submitted for review.
-- `aiStreamOutput`: The default value is false. Whether the response is expected in stream output mode or not.
-  It applies also to the answers of the Gerrit Review Agent chat panel, which are then displayed while the AI
-  produces them (with a reverse proxy in front of Gerrit, response buffering must be disabled for it to show).
+- `aiStreamOutput`: The default value is false. Whether the answers of the Gerrit Review Agent chat panel are
+  displayed while the AI produces them (with a reverse proxy in front of Gerrit, response buffering must be disabled
+  for it to show). It does not apply to the reviews (automatic ones, `/review`, `/review_last`), which are always
+  requested without streaming and processed once complete.
 - `aiType`: Allows the selection of different ai chat services the current list is ChatGPT, Ollama, AzureOpenAI and Generic.
     For compatibility the default is ChatGPT when not specified.  Note: Gemeric is used to allow the specification of new
     uri endpoints, and different authorization headers to allow new service testing more quickly.

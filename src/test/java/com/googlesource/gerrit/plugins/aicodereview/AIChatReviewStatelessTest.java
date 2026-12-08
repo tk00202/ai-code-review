@@ -16,7 +16,6 @@ package com.googlesource.gerrit.plugins.aicodereview;
 
 import static com.googlesource.gerrit.plugins.aicodereview.config.Configuration.KEY_AI_CHAT_ENDPOINT;
 import static com.googlesource.gerrit.plugins.aicodereview.config.Configuration.KEY_AI_TYPE;
-import static com.googlesource.gerrit.plugins.aicodereview.config.Configuration.KEY_STREAM_OUTPUT;
 import static com.googlesource.gerrit.plugins.aicodereview.utils.TextUtils.joinWithNewLine;
 import static java.net.HttpURLConnection.HTTP_OK;
 import static org.mockito.Mockito.mock;
@@ -53,7 +52,6 @@ import org.mockito.junit.MockitoJUnitRunner;
 @Slf4j
 @RunWith(MockitoJUnitRunner.class)
 public class AIChatReviewStatelessTest extends AIChatReviewTestBase {
-  private ReviewInput expectedResponseStreamed;
   private String expectedSystemPromptReview;
   private String promptTagReview;
   private String diffContent;
@@ -65,8 +63,6 @@ public class AIChatReviewStatelessTest extends AIChatReviewTestBase {
   protected void initConfig() {
     super.initGlobalAndProjectConfig();
 
-    when(globalConfig.getBoolean(Mockito.eq(KEY_STREAM_OUTPUT), Mockito.anyBoolean()))
-        .thenReturn(GPT_STREAM_OUTPUT);
     when(globalConfig.getBoolean(Mockito.eq("aiReviewCommitMessages"), Mockito.anyBoolean()))
         .thenReturn(true);
 
@@ -109,7 +105,7 @@ public class AIChatReviewStatelessTest extends AIChatReviewTestBase {
                 WireMock.aResponse()
                     .withStatus(HTTP_OK)
                     .withHeader(HttpHeaders.CONTENT_TYPE, ContentType.APPLICATION_JSON.toString())
-                    .withBodyFile("aiChatResponseStreamed.txt")));
+                    .withBodyFile("aiChatResponseReview.json")));
   }
 
   protected void initComparisonContent() {
@@ -118,9 +114,6 @@ public class AIChatReviewStatelessTest extends AIChatReviewTestBase {
     diffContent = readTestFile("reducePatchSet/patchSetDiffOutput.json");
     gerritPatchSetReview =
         readTestFileToClass("__files/stateless/gerritPatchSetReview.json", ReviewInput.class);
-    expectedResponseStreamed =
-        readTestFileToClass(
-            "__files/stateless/aiChatExpectedResponseStreamed.json", ReviewInput.class);
     promptTagReview = readTestFile("__files/stateless/aiChatPromptTagReview.json");
     promptTagComments = readTestFile("__files/stateless/aiChatPromptTagRequests.json");
     expectedSystemPromptReview = AIChatPromptStateless.getDefaultGptReviewSystemPrompt();
@@ -149,49 +142,19 @@ public class AIChatReviewStatelessTest extends AIChatReviewTestBase {
   }
 
   @Test
-  public void patchSetCreatedOrUpdatedStreamed() throws Exception {
-    String reviewUserPrompt = getReviewUserPrompt();
-    AIChatPromptStateless.setCommentEvent(false);
-
-    handleEventBasedOnType(SupportedEvents.PATCH_SET_CREATED);
-
-    ArgumentCaptor<ReviewInput> captor = testRequestSent();
-    String systemPrompt = prompts.get(0).getAsJsonObject().get("content").getAsString();
-    Assert.assertEquals(expectedSystemPromptReview, systemPrompt);
-    String userPrompt = prompts.get(1).getAsJsonObject().get("content").getAsString();
-    Assert.assertEquals(reviewUserPrompt, userPrompt);
-
-    Gson gson = OutputFormat.JSON_COMPACT.newGson();
-    Assert.assertEquals(
-        gson.toJson(expectedResponseStreamed), gson.toJson(captor.getAllValues().get(0)));
-  }
-
-  @Test
-  public void patchSetCreatedOrUpdatedUnstreamed() throws Exception {
-    when(globalConfig.getBoolean(Mockito.eq("aiStreamOutput"), Mockito.anyBoolean()))
-        .thenReturn(false);
+  public void patchSetCreatedOrUpdated() throws Exception {
     when(globalConfig.getBoolean(Mockito.eq("enabledVoting"), Mockito.anyBoolean()))
         .thenReturn(true);
 
     String reviewUserPrompt = getReviewUserPrompt();
     AIChatPromptStateless.setCommentEvent(false);
-    WireMock.stubFor(
-        WireMock.post(
-                WireMock.urlEqualTo(
-                    URI.create(
-                            config.getAIDomain() + UriResourceLocatorStateless.chatCompletionsUri())
-                        .getPath()))
-            .willReturn(
-                WireMock.aResponse()
-                    .withStatus(HTTP_OK)
-                    .withHeader(HttpHeaders.CONTENT_TYPE, ContentType.APPLICATION_JSON.toString())
-                    .withBodyFile("aiChatResponseReview.json")));
-
     handleEventBasedOnType(SupportedEvents.PATCH_SET_CREATED);
 
     ArgumentCaptor<ReviewInput> captor = testRequestSent();
     String userPrompt = prompts.get(1).getAsJsonObject().get("content").getAsString();
     Assert.assertEquals(reviewUserPrompt, userPrompt);
+    // The review is read once complete: aiStreamOutput applies to the chat panel only
+    Assert.assertFalse(gptRequestBody.get("stream").getAsBoolean());
 
     Gson gson = OutputFormat.JSON_COMPACT.newGson();
     Assert.assertEquals(

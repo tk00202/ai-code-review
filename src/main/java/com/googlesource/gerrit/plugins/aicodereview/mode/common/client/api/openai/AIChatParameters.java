@@ -38,10 +38,6 @@ public class AIChatParameters extends ClientBase {
     }
   }
 
-  public boolean getStreamOutput() {
-    return config.getAIStreamOutput() && !isCommentEvent;
-  }
-
   public int getRandomSeed() {
     if (retrieveUsePositiveSeedOnly()) {
       return ThreadLocalRandom.current().nextInt(0, Integer.MAX_VALUE);
