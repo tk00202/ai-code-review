@@ -590,8 +590,9 @@ public class Configuration {
     }
   }
 
-  private List<String> splitConfig(String value) {
+  /** Splits a comma-separated value; an empty value (or an empty item) gives no item at all. */
+  public static List<String> splitConfig(String value) {
     Pattern separator = Pattern.compile("\\s*,\\s*");
-    return Arrays.asList(separator.split(value));
+    return Arrays.stream(separator.split(value.trim())).filter(item -> !item.isEmpty()).toList();
   }
 }
