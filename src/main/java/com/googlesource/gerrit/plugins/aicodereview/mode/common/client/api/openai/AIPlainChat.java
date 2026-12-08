@@ -23,30 +23,92 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.googlesource.gerrit.plugins.aicodereview.config.AIProvider;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.http.NameValuePair;
 
 /**
- * A single, non-streaming chat turn (no tools) against the OpenAI-compatible endpoint of a
- * provider.
+ * A single chat turn (no tools) against the OpenAI-compatible endpoint of a provider, answered
+ * either at once or as a stream.
  */
 @Slf4j
 public class AIPlainChat {
   private static final HttpClient HTTP_CLIENT =
       HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30)).build();
+  private static final String STREAM_DATA_PREFIX = "data:";
+  private static final String STREAM_END = "[DONE]";
 
   private AIPlainChat() {}
 
   public static String ask(
       AIProvider provider, String model, String systemPrompt, String userPrompt)
       throws IOException, InterruptedException {
+    HttpResponse<String> response =
+        HTTP_CLIENT.send(
+            buildRequest(provider, model, systemPrompt, userPrompt, false),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) {
+      log.error("AI chat request failed: HTTP {}: {}", response.statusCode(), response.body());
+      throw new IOException("AI backend returned HTTP " + response.statusCode());
+    }
+    return extractText(response.body());
+  }
+
+  /**
+   * Like {@link #ask}, but the answer is requested as a stream (server-sent events): each piece of
+   * text is passed to {@code onText} as soon as it is received.
+   */
+  public static void askStreaming(
+      AIProvider provider,
+      String model,
+      String systemPrompt,
+      String userPrompt,
+      Consumer<String> onText)
+      throws IOException, InterruptedException {
+    HttpResponse<Stream<String>> response =
+        HTTP_CLIENT.send(
+            buildRequest(provider, model, systemPrompt, userPrompt, true),
+            HttpResponse.BodyHandlers.ofLines());
+    try (Stream<String> lines = response.body()) {
+      if (response.statusCode() != 200) {
+        log.error(
+            "AI chat request failed: HTTP {}: {}",
+            response.statusCode(),
+            lines.collect(Collectors.joining("\n")));
+        throw new IOException("AI backend returned HTTP " + response.statusCode());
+      }
+      for (Iterator<String> it = lines.iterator(); it.hasNext(); ) {
+        String line = it.next().trim();
+        if (!line.startsWith(STREAM_DATA_PREFIX)) {
+          continue;
+        }
+        String data = line.substring(STREAM_DATA_PREFIX.length()).trim();
+        if (data.equals(STREAM_END)) {
+          break;
+        }
+        String text = extractStreamedText(data);
+        if (!text.isEmpty()) {
+          onText.accept(text);
+        }
+      }
+    } catch (UncheckedIOException e) {
+      throw e.getCause();
+    }
+  }
+
+  private static HttpRequest buildRequest(
+      AIProvider provider, String model, String systemPrompt, String userPrompt, boolean stream) {
     String body =
         getNoEscapedGson()
             .toJson(
@@ -54,7 +116,7 @@ public class AIPlainChat {
                     "model",
                     model,
                     "stream",
-                    false,
+                    stream,
                     "messages",
                     List.of(
                         Map.of("role", "system", "content", systemPrompt),
@@ -70,14 +132,7 @@ public class AIPlainChat {
     if (authHeader != null) {
       builder.header(authHeader.getName(), authHeader.getValue());
     }
-
-    HttpResponse<String> response =
-        HTTP_CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-    if (response.statusCode() != 200) {
-      log.error("AI chat request failed: HTTP {}: {}", response.statusCode(), response.body());
-      throw new IOException("AI backend returned HTTP " + response.statusCode());
-    }
-    return extractText(response.body());
+    return builder.build();
   }
 
   private static String extractText(String body) throws IOException {
@@ -86,6 +141,27 @@ public class AIPlainChat {
       JsonElement content =
           ((JsonObject) choices.get(0).getAsJsonObject().get("message")).get("content");
       return content.getAsString();
+    } catch (RuntimeException e) {
+      throw new IOException("Unexpected AI response format", e);
+    }
+  }
+
+  /**
+   * @return the text of one event of the stream (the "delta" of the first choice), or an empty
+   *     string if the event carries none (role, usage, finish reason...)
+   */
+  static String extractStreamedText(String data) throws IOException {
+    try {
+      JsonArray choices = JsonParser.parseString(data).getAsJsonObject().getAsJsonArray("choices");
+      if (choices == null || choices.isEmpty()) {
+        return "";
+      }
+      JsonElement delta = choices.get(0).getAsJsonObject().get("delta");
+      if (delta == null || !delta.isJsonObject()) {
+        return "";
+      }
+      JsonElement content = delta.getAsJsonObject().get("content");
+      return content == null || content.isJsonNull() ? "" : content.getAsString();
     } catch (RuntimeException e) {
       throw new IOException("Unexpected AI response format", e);
     }

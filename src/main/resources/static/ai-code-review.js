@@ -36,14 +36,47 @@ Gerrit.install(plugin => {
     enable_send_without_input: true,
   }));
 
-  const respond = (listener, text) => {
+  // The panel appends the text of the parts with the same id, so it can be sent piece by piece
+  const emit = (listener, text) =>
     listener.emitResponse({
       response_parts: [{id: 0, text}],
       references: [],
       citations: [],
       timestamp_millis: Date.now(),
     });
+
+  const respond = (listener, text) => {
+    emit(listener, text);
     listener.done();
+  };
+
+  // The answer of ~chat is plain text sent as a stream (aiStreamOutput), or JSON otherwise
+  const readAnswer = (listener, res) => {
+    if (!res.ok) {
+      return res.text().then(text => {
+        throw new Error(text || `HTTP ${res.status}`);
+      });
+    }
+    if ((res.headers.get('content-type') || '').includes('json')) {
+      return res
+        .text()
+        .then(text => respond(listener, JSON.parse(text.replace(/^\)\]\}'/, '')).text));
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    const pump = () =>
+      reader.read().then(({done, value}) => {
+        const text = decoder.decode(value, {stream: !done});
+        if (text) {
+          emit(listener, text);
+        }
+        if (done) {
+          listener.done();
+          return undefined;
+        }
+        return pump();
+      });
+    return pump();
   };
 
   const fail = (listener, e) => {
@@ -98,11 +131,11 @@ Gerrit.install(plugin => {
       }
       plugin
         .restApi()
-        .post(endpoint(req.change, 'chat'), {
+        .fetch('POST', endpoint(req.change, 'chat'), {
           prompt: req.prompt,
           model: req.model_name,
         })
-        .then(res => respond(listener, res.text))
+        .then(res => readAnswer(listener, res))
         .catch(e => fail(listener, e));
     },
   });

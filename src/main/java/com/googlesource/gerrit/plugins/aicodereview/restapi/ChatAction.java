@@ -17,6 +17,7 @@ package com.googlesource.gerrit.plugins.aicodereview.restapi;
 import com.google.common.base.Strings;
 import com.google.gerrit.extensions.api.GerritApi;
 import com.google.gerrit.extensions.restapi.BadRequestException;
+import com.google.gerrit.extensions.restapi.BinaryResult;
 import com.google.gerrit.extensions.restapi.Response;
 import com.google.gerrit.extensions.restapi.RestModifyView;
 import com.google.gerrit.server.change.ChangeResource;
@@ -26,14 +27,19 @@ import com.googlesource.gerrit.plugins.aicodereview.config.AIProvider;
 import com.googlesource.gerrit.plugins.aicodereview.config.ConfigCreator;
 import com.googlesource.gerrit.plugins.aicodereview.config.Configuration;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.client.api.openai.AIPlainChat;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import lombok.extern.slf4j.Slf4j;
 
 /**
  * Backend of the Gerrit "Review Agent" chat panel: {@code POST /changes/{id}/ai-code-review~chat}.
  *
- * <p>Minimal implementation: a single, non-streaming chat turn against the configured
- * OpenAI-compatible endpoint, with the change's commit message and patch as context. Runs as the
- * calling user, so Gerrit's own read permissions apply to the change content.
+ * <p>Minimal implementation: a single chat turn against the configured OpenAI-compatible endpoint
+ * (streamed as plain text when {@code aiStreamOutput} is enabled, JSON otherwise), with the
+ * change's commit message and patch as context. Runs as the calling user, so Gerrit's own read
+ * permissions apply to the change content.
  */
 @Slf4j
 @Singleton
@@ -65,7 +71,7 @@ public class ChatAction implements RestModifyView<ChangeResource, ChatAction.Inp
   }
 
   @Override
-  public Response<Output> apply(ChangeResource rsrc, Input input) throws Exception {
+  public Response<?> apply(ChangeResource rsrc, Input input) throws Exception {
     if (input == null || Strings.isNullOrEmpty(input.prompt)) {
       throw new BadRequestException("prompt is required");
     }
@@ -85,12 +91,42 @@ public class ChatAction implements RestModifyView<ChangeResource, ChatAction.Inp
       patch = patch.substring(0, MAX_PATCH_CHARS) + "\n[... patch truncated ...]";
     }
 
-    String text =
-        AIPlainChat.ask(
-            provider,
-            target.model(),
-            config.getAIChatSystemPrompt(),
-            "Change patch:\n" + patch + "\n\nQuestion:\n" + input.prompt);
+    String systemPrompt = config.getAIChatSystemPrompt();
+    String userPrompt = "Change patch:\n" + patch + "\n\nQuestion:\n" + input.prompt;
+    if (config.getAIStreamOutput()) {
+      return Response.ok(streamAnswer(provider, target.model(), systemPrompt, userPrompt));
+    }
+    String text = AIPlainChat.ask(provider, target.model(), systemPrompt, userPrompt);
     return Response.ok(new Output(text));
+  }
+
+  /** The answer as plain text, sent to the client piece by piece while the AI produces it. */
+  private static BinaryResult streamAnswer(
+      AIProvider provider, String model, String systemPrompt, String userPrompt) {
+    return new BinaryResult() {
+      @Override
+      public void writeTo(OutputStream out) throws IOException {
+        try {
+          AIPlainChat.askStreaming(
+              provider,
+              model,
+              systemPrompt,
+              userPrompt,
+              text -> {
+                try {
+                  out.write(text.getBytes(StandardCharsets.UTF_8));
+                  out.flush();
+                } catch (IOException e) {
+                  throw new UncheckedIOException(e);
+                }
+              });
+        } catch (UncheckedIOException e) {
+          throw e.getCause();
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          throw new IOException("Interrupted while waiting for the AI server", e);
+        }
+      }
+    }.setContentType("text/plain; charset=UTF-8").disableGzip();
   }
 }
