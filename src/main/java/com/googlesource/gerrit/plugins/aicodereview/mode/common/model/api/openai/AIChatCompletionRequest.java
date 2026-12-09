@@ -29,6 +29,10 @@ public class AIChatCompletionRequest {
   private List<AIChatRequestMessage> messages;
   private AIChatTool[] tools;
 
+  /** Omitted when null: not every model or server accepts it. */
+  @SerializedName("reasoning_effort")
+  private String reasoningEffort;
+
   @SerializedName("tool_choice")
   private AIChatToolChoice toolChoice;
 }

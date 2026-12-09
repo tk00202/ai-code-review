@@ -30,6 +30,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -109,18 +110,19 @@ public class AIPlainChat {
 
   private static HttpRequest buildRequest(
       AIProvider provider, String model, String systemPrompt, String userPrompt, boolean stream) {
-    String body =
-        getNoEscapedGson()
-            .toJson(
-                Map.of(
-                    "model",
-                    model,
-                    "stream",
-                    stream,
-                    "messages",
-                    List.of(
-                        Map.of("role", "system", "content", systemPrompt),
-                        Map.of("role", "user", "content", userPrompt))));
+    Map<String, Object> request = new LinkedHashMap<>();
+    request.put("model", model);
+    request.put("stream", stream);
+    request.put(
+        "messages",
+        List.of(
+            Map.of("role", "system", "content", systemPrompt),
+            Map.of("role", "user", "content", userPrompt)));
+    String effort = provider.getEffort(model);
+    if (effort != null) {
+      request.put("reasoning_effort", effort);
+    }
+    String body = getNoEscapedGson().toJson(request);
 
     HttpRequest.Builder builder =
         HttpRequest.newBuilder()

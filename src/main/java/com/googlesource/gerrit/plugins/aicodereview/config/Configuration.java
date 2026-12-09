@@ -109,6 +109,7 @@ public class Configuration {
   public static final String KEY_AI_CHAT_ENDPOINT = "aiChatEndpoint";
   public static final String KEY_AI_AUTH_HEADER_NAME = "aiAuthHeaderName";
   private static final String KEY_AI_MODEL = "aiModel";
+  private static final String KEY_AI_REASONING_EFFORT = "aiReasoningEffort";
   public static final String KEY_AI_MODELS = "aiModels";
   public static final String KEY_AI_CHAT_SYSTEM_PROMPT = "aiChatSystemPrompt";
   public static final String KEY_AI_PROVIDER = "aiProvider";
@@ -229,6 +230,23 @@ public class Configuration {
     reviewModel = model;
   }
 
+  /** The reasoning effort configured for the model of the review, {@code null} when none. */
+  public String getAIEffort() {
+    AIProvider provider = getActiveProvider();
+    return (provider != null ? provider : getLegacyProvider()).getEffort(getAIModel());
+  }
+
+  /** With the legacy keys, {@code aiReasoningEffort} applies to {@code aiModel}. */
+  private Map<String, String> getLegacyEfforts() {
+    String effort = getString(KEY_AI_REASONING_EFFORT, "");
+    if (effort.isBlank()) {
+      return Map.of();
+    }
+    String model = getString(KEY_AI_MODEL, AIProvider.getDefaultModel(getLegacyAIType()));
+    return AIProvider.parseModelEfforts(
+        AIProvider.LEGACY_NAME, List.of(), List.of(model + "=" + effort));
+  }
+
   public String getAIModel() {
     if (reviewModel != null) {
       return reviewModel.model();
@@ -290,6 +308,7 @@ public class Configuration {
         getString(KEY_AI_CHAT_ENDPOINT, ""),
         getString(KEY_AI_AUTH_HEADER_NAME, ""),
         List.of(),
+        getLegacyEfforts(),
         true);
   }
 

@@ -206,6 +206,11 @@ define them in the separate file `$gerrit_site/etc/ai-code-review.config`, one `
 `aiAuthHeaderName`. `domain` is mandatory for `OLLAMA`; `token` is required by the types that authenticate.
 - `models`: the models of the provider that users can select in the Review Agent chat panel (comma-separated, the key
 may be repeated). When omitted, the default model of the type is offered.
+- `modelEfforts`: the reasoning effort (`reasoning_effort` of the request) of the models, as comma-separated
+`model=effort` items, e.g. `modelEfforts = gpt-5=high, gpt-5-mini=low`. The values are `none`, `minimal`, `low`,
+`medium`, `high` and `xhigh` (the ones a model accepts depend on the model). It applies to the reviews and to the
+Review Agent chat panel. A model without an item is requested without `reasoning_effort`; invalid items are ignored
+with a warning in the log. With the flat keys, `aiReasoningEffort` sets the effort of `aiModel`.
 
 In the `[plugin "ai-code-review"]` section of `gerrit.config` or of the `project.config`:
 

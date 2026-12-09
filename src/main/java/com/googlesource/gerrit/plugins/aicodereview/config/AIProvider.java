@@ -23,12 +23,15 @@ import com.google.common.net.HttpHeaders;
 import com.googlesource.gerrit.plugins.aicodereview.mode.stateless.client.api.UriResourceLocatorStateless;
 import com.googlesource.gerrit.plugins.aicodereview.settings.Settings.AIType;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Supplier;
 import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.http.NameValuePair;
 import org.apache.http.message.BasicNameValuePair;
 import org.eclipse.jgit.lib.Config;
@@ -41,6 +44,7 @@ import org.eclipse.jgit.lib.Config;
  * {@code aiToken}... keys of the plugin configuration are used as an implicit provider named {@link
  * #LEGACY_NAME}.
  */
+@Slf4j
 public class AIProvider {
   public static final String SECTION = "provider";
   public static final String LEGACY_NAME = "default";
@@ -51,10 +55,14 @@ public class AIProvider {
   private static final String KEY_CHAT_ENDPOINT = "chatEndpoint";
   private static final String KEY_AUTH_HEADER_NAME = "authHeaderName";
   private static final String KEY_MODELS = "models";
+  private static final String KEY_MODEL_EFFORTS = "modelEfforts";
+  private static final Set<String> EFFORTS =
+      Set.of("none", "minimal", "low", "medium", "high", "xhigh");
 
   @Getter private final String name;
   @Getter private final AIType type;
   @Getter private final List<String> models;
+  private final Map<String, String> modelEfforts;
 
   private final String domain;
   private final String token;
@@ -70,6 +78,7 @@ public class AIProvider {
       String chatEndpoint,
       String authHeaderName,
       List<String> models,
+      Map<String, String> modelEfforts,
       boolean legacy) {
     this.name = name;
     this.type = type;
@@ -78,6 +87,7 @@ public class AIProvider {
     this.chatEndpoint = Strings.nullToEmpty(chatEndpoint);
     this.authHeaderName = Strings.nullToEmpty(authHeaderName);
     this.models = List.copyOf(models);
+    this.modelEfforts = Map.copyOf(modelEfforts);
     this.legacy = legacy;
   }
 
@@ -107,6 +117,9 @@ public class AIProvider {
         }
       }
     }
+    Map<String, String> modelEfforts =
+        parseModelEfforts(
+            name, models, List.of(config.getStringList(SECTION, name, KEY_MODEL_EFFORTS)));
     return new AIProvider(
         name,
         type,
@@ -115,7 +128,50 @@ public class AIProvider {
         config.getString(SECTION, name, KEY_CHAT_ENDPOINT),
         config.getString(SECTION, name, KEY_AUTH_HEADER_NAME),
         models,
+        modelEfforts,
         false);
+  }
+
+  /**
+   * Parses the {@code modelEfforts} values: comma-separated {@code model=effort} items. Invalid
+   * items are ignored with a warning; when a model is repeated the last item wins.
+   */
+  public static Map<String, String> parseModelEfforts(
+      String providerName, List<String> models, List<String> values) {
+    Map<String, String> efforts = new LinkedHashMap<>();
+    for (String value : values) {
+      for (String item : value.split(",")) {
+        if (item.isBlank()) {
+          continue;
+        }
+        int separator = item.lastIndexOf('=');
+        String model = separator < 0 ? "" : item.substring(0, separator).trim();
+        String effort = separator < 0 ? "" : item.substring(separator + 1).trim().toLowerCase();
+        if (model.isEmpty() || !EFFORTS.contains(effort)) {
+          log.warn(
+              "Provider '{}': ignored {} item '{}' (expected <model>=<{}>)",
+              providerName,
+              KEY_MODEL_EFFORTS,
+              item.trim(),
+              String.join("|", EFFORTS));
+        } else if (!models.isEmpty() && !models.contains(model)) {
+          log.warn(
+              "Provider '{}': ignored {} item '{}': the model is not in {}",
+              providerName,
+              KEY_MODEL_EFFORTS,
+              item.trim(),
+              KEY_MODELS);
+        } else {
+          efforts.put(model, effort);
+        }
+      }
+    }
+    return efforts;
+  }
+
+  /** The reasoning effort configured for the model, or {@code null} when there is none. */
+  public String getEffort(String model) {
+    return modelEfforts.get(model);
   }
 
   public static String getDefaultModel(AIType type) {

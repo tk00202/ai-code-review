@@ -140,6 +140,7 @@ public class AIChatClientStateless extends AIChatClient implements ChatAIClient 
             .messages(List.of(systemMessage, userMessage))
             .temperature(AIChatParameters.getGptTemperature())
             .stream(false)
+            .reasoningEffort(config.getAIEffort())
             // Seed value is Utilized to prevent ChatGPT from mixing up separate API calls that
             // occur in close
             // temporal proximity.
