@@ -428,6 +428,13 @@ the change (to the model selected in the panel). The commands (`/review`, `/revi
 `(command)` label, to tell them from the prompts. The changes of the configuration of a project are shown when the
 panel is opened again.
 
+The `ai-code-review.config` file of a project can be edited from the page of the repository: the `Edit AI Code Review
+Config` button of the `Commands` tab (`Browse` > `Repositories` > the project) works as `Edit Repo
+Config` does for `project.config`: it creates a work-in-progress change on `refs/meta/config` and opens the editor on
+the file (created if it does not exist yet), then the modifications are sent for review. It
+needs the permission to push for review on `refs/meta/config`. The `etc/ai-code-review.config` file of the site, which
+contains the tokens, cannot be edited from the UI.
+
 ### Directives
 
 Directives are mandatory instructions written in plain English that ChatGPT must adhere to during its reviews. They can

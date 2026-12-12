@@ -5,6 +5,8 @@
  *   "/" is a command (/review, /review_last, /directive) that is sent to the review bot.
  * - getModels()/getActions(): the models to select from, and the actions of the splash page:
  *   commands (terminal icon) and configured prompts that are sent as a question (chat icon).
+ * - A button of the commands of the repository page, to edit the ai-code-review.config file of
+ *   the project (prompts of the chat panel), like "Edit Repo Config" does for project.config.
  */
 Gerrit.install(plugin => {
   const ACTION_FREE_CHAT = 1;
@@ -104,6 +106,106 @@ Gerrit.install(plugin => {
     listener.emitError(e && e.message ? e.message : String(e));
     listener.done();
   };
+
+  // "Edit AI code review config", among the commands of the repository page (endpoint
+  // "repo-command", which sets the property repoName). Like "Edit Repo Config", it creates a
+  // work-in-progress change on refs/meta/config and opens its editor on the file.
+  const CONFIG_TAG = 'ai-code-review-config-command';
+  const CONFIG_FILE = `${plugin.getPluginName()}.config`;
+  const CONFIG_BRANCH = 'refs/meta/config';
+  // A file that does not exist yet is created (with a line break only) so that it can be edited
+  const NEW_FILE_CONTENT = '\n';
+
+  class ConfigCommand extends HTMLElement {
+    set repoName(value) {
+      this.repo = value;
+    }
+
+    get repoName() {
+      return this.repo;
+    }
+
+    connectedCallback() {
+      if (this.built) return;
+      this.built = true;
+      this.innerHTML =
+        '<h2 class="heading-2">Edit AI code review config</h2>' +
+        '<div><p>Creates a work-in-progress change that allows to edit the ' +
+        `<code>${CONFIG_FILE}</code> file in the <code>${CONFIG_BRANCH}</code> branch ` +
+        '(prompts of the Review Agent chat panel) and send the modifications for review.</p></div>' +
+        '<div><gr-button>Edit AI Code Review Config</gr-button></div>';
+      this.button = this.querySelector('gr-button');
+      this.button.addEventListener('click', () => this.edit());
+    }
+
+    notify(message) {
+      this.dispatchEvent(
+        new CustomEvent('show-alert', {detail: {message}, bubbles: true, composed: true})
+      );
+    }
+
+    // Whether the file already exists in the branch
+    fileExists() {
+      const url =
+        `/projects/${encodeURIComponent(this.repo)}/branches/${encodeURIComponent(CONFIG_BRANCH)}` +
+        `/files/${encodeURIComponent(CONFIG_FILE)}/content`;
+      return plugin
+        .restApi()
+        .fetch('GET', url, null, () => {})
+        .then(res => res.ok);
+    }
+
+    edit() {
+      this.button.loading = true;
+      let change;
+      this.fileExists()
+        .then(exists =>
+          plugin
+            .restApi()
+            .post('/changes/', {
+              project: this.repo,
+              branch: CONFIG_BRANCH,
+              subject: 'Edit AI Code Review Config',
+              work_in_progress: true,
+            })
+            .then(created => {
+              change = created;
+              if (exists) return undefined;
+              return plugin
+                .restApi()
+                .fetch(
+                  'PUT',
+                  `/changes/${change.id}/edit/${encodeURIComponent(CONFIG_FILE)}`,
+                  NEW_FILE_CONTENT,
+                  () => {},
+                  'text/plain'
+                )
+                .then(res => {
+                  if (!res.ok) {
+                    throw new Error(`the new file could not be created (HTTP ${res.status})`);
+                  }
+                });
+            })
+        )
+        .then(() => {
+          this.notify('Navigating to change');
+          const base = plugin.screenUrl().replace(/\/x\/[^/]+$/, '');
+          window.location.assign(
+            `${base}/c/${encodeURIComponent(change.project)}/+/${change._number}/1/` +
+              `${encodeURIComponent(CONFIG_FILE)},edit`
+          );
+        })
+        .catch(e => {
+          this.notify(`Failed to create change: ${e && e.message ? e.message : e}`);
+        })
+        .finally(() => {
+          this.button.loading = false;
+        });
+    }
+  }
+
+  customElements.define(CONFIG_TAG, ConfigCommand);
+  plugin.registerCustomComponent('repo-command', CONFIG_TAG);
 
   plugin.aiCodeReview().register({
     supports_add_context: false,
