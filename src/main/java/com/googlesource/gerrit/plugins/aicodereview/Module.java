@@ -23,6 +23,7 @@ import com.googlesource.gerrit.plugins.aicodereview.listener.GerritListener;
 import com.googlesource.gerrit.plugins.aicodereview.restapi.ChatAction;
 import com.googlesource.gerrit.plugins.aicodereview.restapi.CommandAction;
 import com.googlesource.gerrit.plugins.aicodereview.restapi.ModelsAction;
+import com.googlesource.gerrit.plugins.aicodereview.restapi.PromptsAction;
 
 public class Module extends AbstractModule {
   @Override
@@ -39,6 +40,7 @@ public class Module extends AbstractModule {
             post(ChangeResource.CHANGE_KIND, "chat").to(ChatAction.class);
             get(ChangeResource.CHANGE_KIND, "models").to(ModelsAction.class);
             post(ChangeResource.CHANGE_KIND, "command").to(CommandAction.class);
+            get(ChangeResource.CHANGE_KIND, "prompts").to(PromptsAction.class);
           }
         });
   }

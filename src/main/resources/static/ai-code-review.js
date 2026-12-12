@@ -3,7 +3,8 @@
  *
  * - chat(): a question about the change is answered by the AI backend; a prompt starting with
  *   "/" is a command (/review, /review_last, /directive) that is sent to the review bot.
- * - getModels()/getActions(): the models to select from, and the actions of the splash page.
+ * - getModels()/getActions(): the models to select from, and the actions of the splash page:
+ *   commands (terminal icon) and configured prompts that are sent as a question (chat icon).
  */
 Gerrit.install(plugin => {
   const ACTION_FREE_CHAT = 1;
@@ -18,23 +19,43 @@ Gerrit.install(plugin => {
     {
       id: 'review',
       display_text: 'Review this change',
-      subtext: '/review',
+      subtext: '/review (command)',
       hover_text: 'Review the whole change (/review)',
       initial_user_prompt: '/review',
     },
     {
       id: 'review-last',
       display_text: 'Review the last patch set',
-      subtext: '/review_last (no vote)',
+      subtext: '/review_last (command, no vote)',
       hover_text: 'Review only the last patch set (/review_last). No vote is cast.',
       initial_user_prompt: '/review_last',
     },
-  ].map(action => ({
+  ].map(action => ({...action, icon: 'terminal'}));
+
+  const withDefaults = action => ({
     ...action,
     action_type: ACTION_CUSTOM,
     enable_splash_page_card: true,
     enable_send_without_input: true,
-  }));
+  });
+
+  const loadPrompts = change =>
+    plugin
+      .restApi()
+      .get(endpoint(change, 'prompts'))
+      .then(res => res.prompts || [])
+      .catch(() => []);
+
+  // A prompt is sent as a question about the change
+  const promptActions = prompts =>
+    prompts.map(p => ({
+      id: `prompt-${p.id}`,
+      display_text: p.title,
+      subtext: 'Prompt',
+      hover_text: p.text.length > 300 ? `${p.text.slice(0, 300)}...` : p.text,
+      initial_user_prompt: p.text,
+      icon: 'chat',
+    }));
 
   // The panel appends the text of the parts with the same id, so it can be sent piece by piece
   const emit = (listener, text) =>
@@ -104,18 +125,19 @@ Gerrit.install(plugin => {
         }));
     },
 
-    getActions() {
-      return Promise.resolve({
+    getActions(change) {
+      return loadPrompts(change).then(prompts => ({
         actions: [
           {
             id: 'free-chat',
             action_type: ACTION_FREE_CHAT,
             display_text: 'Ask a question',
           },
-          ...COMMAND_ACTIONS,
+          ...COMMAND_ACTIONS.map(withDefaults),
+          ...promptActions(prompts).map(withDefaults),
         ],
         default_action_id: 'free-chat',
-      });
+      }));
     },
 
     chat(req, listener) {

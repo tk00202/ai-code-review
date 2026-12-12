@@ -31,6 +31,7 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.googlesource.gerrit.plugins.aicodereview.data.PluginDataHandlerBaseProvider;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -110,6 +111,18 @@ public class ConfigCreator {
             AIProvider.loadAll(configFactory.getGlobalPluginConfig(pluginName)));
     config.warnAboutRemovedSettings();
     return config;
+  }
+
+  /**
+   * The prompts of the chat panel: the ones of {@code etc/ai-code-review.config}, completed or
+   * replaced (same id) by the ones of {@code ai-code-review.config} in {@code refs/meta/config} of
+   * the project and of its parents.
+   */
+  public List<ChatPrompt> getChatPrompts(Project.NameKey projectName)
+      throws NoSuchProjectException {
+    return ChatPrompt.loadAll(
+        configFactory.getGlobalPluginConfig(pluginName),
+        configFactory.getProjectPluginConfigWithMergedInheritance(projectName, pluginName));
   }
 
   private Optional<AccountState> getAccount(PluginConfig globalConfig) {

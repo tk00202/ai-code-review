@@ -407,6 +407,27 @@ panel, exactly as if it had been typed in the reply box: the comment is visible 
 handled as described above, its result being posted as comments of the change (not in the panel). Any other text typed in
 the panel is a question for the AI (see `aiChatSystemPrompt`).
 
+### Prompt buttons of the chat panel
+
+Prompts that are often asked can be offered as buttons on the start page of the Review Agent chat panel. They are
+defined in `[prompt "<id>"]` subsections of `etc/ai-code-review.config`, and of an `ai-code-review.config` file in
+`refs/meta/config` of a project (the prompts of the parent projects are inherited; a prompt with the same id replaces
+the inherited one, and a prompt of a project without `text` removes it):
+
+```
+[prompt "security"]
+    title = Security check
+    text = Review this change for security problems only.
+```
+
+- `title`: the name of the button (default: the id).
+- `text`: the prompt. A line break can be written as `\n`.
+
+Each prompt is a button on the start page of the panel (chat icon): it sends the prompt at once, as a question about
+the change (to the model selected in the panel). The commands (`/review`, `/review_last`) have the terminal icon and a
+`(command)` label, to tell them from the prompts. The changes of the configuration of a project are shown when the
+panel is opened again.
+
 ### Directives
 
 Directives are mandatory instructions written in plain English that ChatGPT must adhere to during its reviews. They can
