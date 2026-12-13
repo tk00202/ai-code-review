@@ -35,6 +35,7 @@ public class ModelsAction implements RestReadView<ChangeResource> {
   public static class Output {
     public List<String> models;
     public String defaultModel;
+    public String gerritUserName;
   }
 
   private final ConfigCreator configCreator;
@@ -50,6 +51,7 @@ public class ModelsAction implements RestReadView<ChangeResource> {
     Output output = new Output();
     output.models = config.getChatModelIds();
     output.defaultModel = config.getDefaultChatModelId();
+    output.gerritUserName = config.getGerritUserName();
     return Response.ok(output);
   }
 }

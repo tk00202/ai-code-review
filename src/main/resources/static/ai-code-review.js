@@ -34,6 +34,19 @@ Gerrit.install(plugin => {
     },
   ].map(action => ({...action, icon: 'terminal'}));
 
+  const loadModels = change => plugin.restApi().get(endpoint(change, 'models'));
+
+  // The details of a command show the comment that is posted: "@bot /review --model=<default model>"
+  const commandActions = models => {
+    const model = models.default_model || (models.models || [])[0];
+    const bot = models.gerrit_user_name;
+    return COMMAND_ACTIONS.map(action => {
+      if (!bot) return action;
+      const option = model ? ` --model=${/\s/.test(model) ? `"${model}"` : model}` : '';
+      return {...action, initial_user_prompt: `@${bot} ${action.initial_user_prompt}${option}`};
+    });
+  };
+
   const withDefaults = action => ({
     ...action,
     action_type: ACTION_CUSTOM,
@@ -234,13 +247,60 @@ Gerrit.install(plugin => {
     }
   }
 
+  // The text of a command shows the model selected in the panel (the button sends that one)
+  function selectedCommandText(el) {
+    const action = el.action;
+    if (!action || !/^@\S+ \/review/.test(action.initial_user_prompt || '')) return null;
+    let model;
+    const sub = el.getChatModel().selectedModelId$.subscribe(id => (model = id));
+    sub.unsubscribe();
+    if (!model) return null;
+    const option = ` --model=${/\s/.test(model) ? `"${model}"` : model}`;
+    return action.initial_user_prompt.replace(/\s+--model=("[^"]*"|\S+)/, '') + option;
+  }
+
+  function showSelectedModel(el) {
+    try {
+      const textEl = el.shadowRoot.querySelector('.modal-row-text');
+      const copy = el.shadowRoot.querySelector('.ai-code-review-copy');
+      const text = textEl && copy ? selectedCommandText(el) : null;
+      if (!text) return;
+      // The text node of Gerrit is hidden, not changed, as its template updates it
+      textEl.style.display = 'none';
+      let shown = textEl.parentElement.querySelector('.ai-code-review-text');
+      if (!shown) {
+        shown = document.createElement('div');
+        shown.className = `${textEl.className} ai-code-review-text`;
+        textEl.after(shown);
+      }
+      shown.textContent = text;
+      copy.text = text;
+    } catch (e) {
+      // ignore
+    }
+  }
+
   customElements.whenDefined('splash-page-action').then(() => {
     const proto = customElements.get('splash-page-action').prototype;
+    // The message shown in the conversation is the text of the action: use the selected model
+    const handleAction = proto.handleAction;
+    if (handleAction) {
+      proto.handleAction = function (...args) {
+        try {
+          const text = selectedCommandText(this);
+          if (text) this.action.initial_user_prompt = text;
+        } catch (e) {
+          // ignore
+        }
+        return handleAction.apply(this, args);
+      };
+    }
     for (const name of ['updated', 'displayDetailsCard']) {
       const original = proto[name];
       proto[name] = function (...args) {
         const result = original ? original.apply(this, args) : undefined;
         addCopyButton(this);
+        showSelectedModel(this);
         return result;
       };
     }
@@ -253,10 +313,7 @@ Gerrit.install(plugin => {
     supports_this_change: true,
 
     getModels(change) {
-      return plugin
-        .restApi()
-        .get(endpoint(change, 'models'))
-        .then(res => ({
+      return loadModels(change).then(res => ({
           models: res.models.map(id => ({
             model_id: id,
             short_text: id,
@@ -267,14 +324,15 @@ Gerrit.install(plugin => {
     },
 
     getActions(change) {
-      return loadPrompts(change).then(prompts => ({
+      return Promise.all([loadPrompts(change), loadModels(change).catch(() => ({}))]).then(
+        ([prompts, models]) => ({
         actions: [
           {
             id: 'free-chat',
             action_type: ACTION_FREE_CHAT,
             display_text: 'Ask a question',
           },
-          ...COMMAND_ACTIONS.map(withDefaults),
+          ...commandActions(models).map(withDefaults),
           ...promptActions(prompts).map(withDefaults),
         ],
         default_action_id: 'free-chat',
@@ -283,7 +341,11 @@ Gerrit.install(plugin => {
 
     chat(req, listener) {
       // "@ai_review /review" is accepted as well as "/review"
-      const prompt = (req.prompt || '').trim().replace(/^@\S+\s+(?=\/)/, '');
+      // The model of the panel is used, not the one written in the text of the button
+      const prompt = (req.prompt || '')
+        .trim()
+        .replace(/^@\S+\s+(?=\/)/, '')
+        .replace(/\s+--model=("[^"]*"|\S+)/, '');
       if (prompt.startsWith('/')) {
         plugin
           .restApi()

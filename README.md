@@ -394,7 +394,7 @@ automatically do not post it.
 - `--model=<id>`: Uses the given model for this review only, instead of `aiModel`. The id must be one of the models
   offered by the Review Agent chat panel (`aiModels`, or `<provider>/<model>` with the providers of
   `ai-code-review.config`); the provider of the model is used too. An unknown id is ignored (a warning is logged) and the
-  configured model is used. Example: `/review --model=local/Qwen3.5-4B`.
+  configured model is used. Example: `@<gerritUserName> /review --model=<provider>/<model>`.
 
 #### Commands from the Review Agent chat panel
 
@@ -431,6 +431,8 @@ panel is opened again.
 The info icon (`Capability details`) beside a button shows the command or the prompt text in a dialog; the plugin adds
 a copy icon (the one used for the commit hash and the like) to it, which copies the text to the clipboard (the browser needs a secure context: `localhost` or
 HTTPS).
+For the commands the dialog shows the comment that is posted, with the selected model, for example `@<gerritUserName> /review
+--model=<provider>/<model>`. When the dialog is opened it shows the model selected in the panel, which is also the one used when the button is clicked.
 
 The `ai-code-review.config` file of a project can be edited from the page of the repository: the `Edit AI Code Review
 Config` button of the `Commands` tab (`Browse` > `Repositories` > the project) works as `Edit Repo
