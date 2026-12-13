@@ -428,6 +428,10 @@ the change (to the model selected in the panel). The commands (`/review`, `/revi
 `(command)` label, to tell them from the prompts. The changes of the configuration of a project are shown when the
 panel is opened again.
 
+The info icon (`Capability details`) beside a button shows the command or the prompt text in a dialog; the plugin adds
+a copy icon (the one used for the commit hash and the like) to it, which copies the text to the clipboard (the browser needs a secure context: `localhost` or
+HTTPS).
+
 The `ai-code-review.config` file of a project can be edited from the page of the repository: the `Edit AI Code Review
 Config` button of the `Commands` tab (`Browse` > `Repositories` > the project) works as `Edit Repo
 Config` does for `project.config`: it creates a work-in-progress change on `refs/meta/config` and opens the editor on

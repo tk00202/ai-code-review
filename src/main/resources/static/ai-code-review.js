@@ -207,6 +207,45 @@ Gerrit.install(plugin => {
   customElements.define(CONFIG_TAG, ConfigCommand);
   plugin.registerCustomComponent('repo-command', CONFIG_TAG);
 
+  // Adds a copy button to the "Capability details" dialog of the action buttons.
+  // The dialog belongs to Gerrit's own <splash-page-action> element, so the button
+  // is injected after the element has rendered. Failures are ignored on purpose.
+  function addCopyButton(el) {
+    try {
+      const root = el.shadowRoot;
+      const text = el.action && el.action.initial_user_prompt;
+      const title = root && root.querySelector('.modal-row-title');
+      if (!text || !title || title.querySelector('.ai-code-review-copy')) return;
+      // The component of Gerrit used for the copy of the commit hash and so on.
+      const copy = document.createElement('gr-copy-clipboard');
+      copy.className = 'ai-code-review-copy';
+      copy.text = text;
+      copy.hideInput = true;
+      copy.hasTooltip = true;
+      copy.smallIcon = true;
+      copy.buttonTitle = 'Copy to clipboard';
+      copy.copyTargetName = 'Instruction';
+      copy.style.display = 'inline-block';
+      copy.style.verticalAlign = 'middle';
+      copy.style.marginLeft = '8px';
+      title.appendChild(copy);
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  customElements.whenDefined('splash-page-action').then(() => {
+    const proto = customElements.get('splash-page-action').prototype;
+    for (const name of ['updated', 'displayDetailsCard']) {
+      const original = proto[name];
+      proto[name] = function (...args) {
+        const result = original ? original.apply(this, args) : undefined;
+        addCopyButton(this);
+        return result;
+      };
+    }
+  });
+
   plugin.aiCodeReview().register({
     supports_add_context: false,
     supports_history: false,
