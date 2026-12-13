@@ -227,9 +227,13 @@ Where each setting is read from:
 | Settings | File |
 |---|---|
 | `[provider "<name>"]`: `type`, `domain`, `token`, `chatEndpoint`, `authHeaderName`, `models` | `etc/ai-code-review.config` (and `etc/ai-code-review.secure.config`) |
-| `[plugin "ai-code-review"]`: `aiProvider`, `aiProviders`, `aiModel` and all the other options of this document | `etc/gerrit.config`, and the `project.config` of the project |
+| `[plugin "ai-code-review"]`: `aiProvider`, `aiProviders`, `aiModel` and all the other options of this document | `etc/gerrit.config`, the `project.config` of the project, and the `ai-code-review.config` of the project (see below) |
 
-A `[plugin "ai-code-review"]` section written in `ai-code-review.config` is **not** read.
+The `[plugin "ai-code-review"]` section of the `ai-code-review.config` file in `refs/meta/config` of a project is read
+too, with the same keys as in `project.config`. It takes precedence over `project.config` (and over `gerrit.config`),
+key by key, and it is inherited from the parent projects (a project overrides the keys of its parents). The
+`project.config` of a project is not inherited. A `[plugin "ai-code-review"]` section written in
+`etc/ai-code-review.config` of the site is **not** read.
 
 **Notes**:
 

@@ -77,6 +77,11 @@ public class ConfigCreator {
     log.debug(
         "These configuration items have been set in the project configuration: {}",
         projectConfig.getNames());
+    projectConfig =
+        mergeProjectFile(
+            projectConfig,
+            configFactory.getProjectPluginConfigWithMergedInheritance(projectName, pluginName),
+            pluginName);
     // `PluginDataHandlerProvider` cannot be injected because `GerritChange` is not initialized at
     // this stage:
     // instead of using `PluginDataHandlerProvider.getChangeScope`,
@@ -123,6 +128,28 @@ public class ConfigCreator {
     return ChatPrompt.loadAll(
         configFactory.getGlobalPluginConfig(pluginName),
         configFactory.getProjectPluginConfigWithMergedInheritance(projectName, pluginName));
+  }
+
+  /**
+   * Completes the settings of {@code project.config} with the {@code [plugin "<pluginName>"]}
+   * section of the {@code <pluginName>.config} file of {@code refs/meta/config}, which is inherited
+   * from the parent projects. The file takes precedence over {@code project.config}.
+   */
+  static PluginConfig mergeProjectFile(
+      PluginConfig projectConfig, Config projectFile, String pluginName) {
+    Set<String> fileKeys = projectFile.getNames("plugin", pluginName);
+    if (fileKeys.isEmpty()) {
+      return projectConfig;
+    }
+    PluginConfig.Update update =
+        new PluginConfig.Update(pluginName, new Config(), Optional.empty());
+    for (String key : projectConfig.getNames()) {
+      update.setStringList(key, List.of(projectConfig.getStringList(key)));
+    }
+    for (String key : fileKeys) {
+      update.setStringList(key, List.of(projectFile.getStringList("plugin", pluginName, key)));
+    }
+    return update.asPluginConfig();
   }
 
   private Optional<AccountState> getAccount(PluginConfig globalConfig) {
