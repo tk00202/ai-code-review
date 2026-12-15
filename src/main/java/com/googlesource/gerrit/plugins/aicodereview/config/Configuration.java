@@ -436,6 +436,20 @@ public class Configuration {
     return projectConfig.getBoolean(KEY_PROJECT_ENABLE, DEFAULT_PROJECT_ENABLE);
   }
 
+  /**
+   * Whether the reviews are enabled for a project: globally ({@code globalEnable}), by the list
+   * {@code enabledProjects} of the global configuration, or by {@code isEnabled} of the project.
+   */
+  public boolean isEnabledForProject(String projectName) {
+    return isEnabledForProject(
+        isGlobalEnable(), getEnabledProjects(), projectName, isProjectEnable());
+  }
+
+  static boolean isEnabledForProject(
+      boolean globalEnable, String enabledProjects, String projectName, boolean projectEnable) {
+    return globalEnable || projectEnable || splitConfig(enabledProjects).contains(projectName);
+  }
+
   public boolean isGlobalEnable() {
     return globalConfig.getBoolean(KEY_GLOBAL_ENABLE, DEFAULT_GLOBAL_ENABLE);
   }

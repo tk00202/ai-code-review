@@ -15,7 +15,6 @@
 package com.googlesource.gerrit.plugins.aicodereview.listener;
 
 import com.google.common.annotations.VisibleForTesting;
-import com.google.common.base.Splitter;
 import com.google.gerrit.server.data.ChangeAttribute;
 import com.google.gerrit.server.events.CommentAddedEvent;
 import com.google.gerrit.server.events.PatchSetCreatedEvent;
@@ -26,7 +25,6 @@ import com.googlesource.gerrit.plugins.aicodereview.interfaces.listener.IEventHa
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.client.api.gerrit.GerritChange;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.client.api.gerrit.GerritClient;
 import com.googlesource.gerrit.plugins.aicodereview.mode.common.model.data.ChangeSetData;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
@@ -142,11 +140,7 @@ public class EventHandlerTask implements Runnable {
   }
 
   private boolean isReviewEnabled(GerritChange change) {
-    List<String> enabledProjects =
-        Splitter.on(",").omitEmptyStrings().splitToList(config.getEnabledProjects());
-    if (!config.isGlobalEnable()
-        && !enabledProjects.contains(change.getProjectNameKey().get())
-        && !config.isProjectEnable()) {
+    if (!config.isEnabledForProject(change.getProjectNameKey().get())) {
       log.debug("The project {} is not enabled for review", change.getProjectNameKey());
       return false;
     }

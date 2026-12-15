@@ -21,6 +21,7 @@ import com.google.gerrit.extensions.api.GerritApi;
 import com.google.gerrit.extensions.api.changes.ReviewInput;
 import com.google.gerrit.extensions.api.changes.ReviewInput.CommentInput;
 import com.google.gerrit.extensions.restapi.BadRequestException;
+import com.google.gerrit.extensions.restapi.ResourceConflictException;
 import com.google.gerrit.extensions.restapi.Response;
 import com.google.gerrit.extensions.restapi.RestModifyView;
 import com.google.gerrit.server.change.ChangeResource;
@@ -82,6 +83,11 @@ public class CommandAction implements RestModifyView<ChangeResource, CommandActi
       throw new BadRequestException("command is required");
     }
     Configuration config = configCreator.createConfig(rsrc.getProject(), rsrc.getChange().getKey());
+    // The comment would be ignored by the plugin, with the panel announcing a review
+    if (!config.isEnabledForProject(rsrc.getProject().get())) {
+      throw new ResourceConflictException(
+          "The reviews are not enabled for the project " + rsrc.getProject().get());
+    }
     String modelId = Strings.emptyToNull(input.model);
     if (modelId != null && config.resolveChatModel(modelId) == null) {
       throw new BadRequestException("Unknown model: " + modelId);
