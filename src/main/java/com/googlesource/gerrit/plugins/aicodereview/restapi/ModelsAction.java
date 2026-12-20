@@ -36,6 +36,8 @@ public class ModelsAction implements RestReadView<ChangeResource> {
     public List<String> models;
     public String defaultModel;
     public String gerritUserName;
+    // false when the reviews are not enabled for the project: the panel hides the commands
+    public boolean reviewEnabled;
   }
 
   private final ConfigCreator configCreator;
@@ -52,6 +54,7 @@ public class ModelsAction implements RestReadView<ChangeResource> {
     output.models = config.getChatModelIds();
     output.defaultModel = config.getDefaultChatModelId();
     output.gerritUserName = config.getGerritUserName();
+    output.reviewEnabled = config.isEnabledForProject(rsrc.getProject().get());
     return Response.ok(output);
   }
 }

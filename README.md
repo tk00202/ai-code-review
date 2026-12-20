@@ -406,8 +406,9 @@ The commands `/review`, `/review_last` (with the `--filter` and `--debug` option
 can be typed in the Gerrit Review Agent chat panel (a leading `@<gerritUserName>` is accepted too); the splash page also
 offers "Review this change" and "Review the last patch set" cards. The model selected in the panel is passed to `/review`
 and `/review_last` as `--model=`, so that the review uses it. As with the comments, `/review_last` does not cast a vote.
-In a project where the reviews are not enabled (`globalEnable`, `enabledProjects` or `isEnabled`), the commands are refused
-with an error message instead of being posted; the questions of the panel are not concerned.
+In a project where the reviews are not enabled (`globalEnable`, `enabledProjects` or `isEnabled`), the buttons of the commands
+are not offered by the panel, and the commands typed in it are refused with an error message instead of being posted; the
+questions and the prompt buttons are not concerned.
 The plugin posts the command as a Patch Set comment addressed to the ChatGPT Gerrit user, on behalf of the user of the
 panel, exactly as if it had been typed in the reply box: the comment is visible on the change, and the review is then
 handled as described above, its result being posted as comments of the change (not in the panel). Any other text typed in

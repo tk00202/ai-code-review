@@ -38,6 +38,8 @@ Gerrit.install(plugin => {
 
   // The details of a command show the comment that is posted: "@bot /review --model=<default model>"
   const commandActions = models => {
+    // The commands are refused by the server when the reviews are not enabled for the project
+    if (models.review_enabled === false) return [];
     const model = models.default_model || (models.models || [])[0];
     const bot = models.gerrit_user_name;
     return COMMAND_ACTIONS.map(action => {
